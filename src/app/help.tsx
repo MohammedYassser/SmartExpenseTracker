@@ -12,7 +12,7 @@ const guideGroups = [
       {
         title: 'Dashboard', icon: 'wallet', summary: 'Your finances at a glance.',
         paragraphs: [
-          'The Dashboard shows your total balance, total income, total expenses and recent transactions. Balance is income minus expenses.',
+          'The Dashboard shows your total balance, total income, total expenses and your most recent transactions, newest first. Balance is income minus expenses.',
           'Use the quick actions to add a transaction, view Transactions or open Budget. Tap a recent transaction for its details, or the profile icon to open Profile.',
         ],
       },
@@ -20,18 +20,26 @@ const guideGroups = [
         title: 'Transactions', icon: 'transactions', summary: 'Manage your income and expenses.',
         paragraphs: [
           'Open the Transactions tab to view your list. Search by category, note or date.',
-          'Choose Add Transaction, select Expense or Income, and enter a positive amount, category and date in YYYY-MM-DD format. A note is optional. Tap Add Transaction to save.',
+          'Choose Add Transaction, select Expense or Income, and enter an amount greater than 0, a category and a date in YYYY-MM-DD format. A note is optional. Tap Add Transaction to save it to your account.',
           'Tap a transaction to view its details. To make changes, use Edit below that transaction on the Transactions list, then save your changes.',
           'Use Delete on the transaction card to begin deletion. Confirm Delete removes it; Cancel keeps it.',
+          'If a transaction cannot be saved, for example because you are offline, an error message appears and your entry is kept so you can try again.',
         ],
       },
       {
-        title: 'Budgets', icon: 'wallet', summary: 'Set spending limits and track progress.',
+        title: 'Categories', icon: 'transactions', summary: 'Group your spending your way.',
         paragraphs: [
-          'Open Budget and use the month arrows to pick a month. Choose Add Budget, select a category, check the month, enter a positive Budget Amount and tap Save Budget. You can have one budget per category per month.',
-          'Budget cards show your limit, spending, remaining amount and progress. Spending comes from expense transactions with a matching category; income does not count toward spending.',
-          'Tap a budget card to open Budget Details. Choose Edit Budget to change its category, month or limit. Choose Delete Budget and confirm Delete to remove it, or Cancel to keep it.',
-          'Budget exceeded means spending in that category is higher than the limit. The remaining amount becomes negative.',
+          'Expenses and budgets use a category; income can have no category. Predefined categories such as Food, Transport, Shopping and Entertainment are ready to use.',
+          'Open Budget and choose Manage Categories to add, rename or delete custom categories. Default categories are protected. Custom categories can be used for both transactions and budgets.',
+        ],
+      },
+      {
+        title: 'Budgets', icon: 'wallet', summary: 'Set monthly spending limits and track progress.',
+        paragraphs: [
+          'Open Budget and choose Add Budget. Select a category, the month and year, and enter a Budget Amount greater than 0. Tap Save Budget.',
+          'You can only have one budget for the same category and month. To change it, edit the existing budget instead.',
+          'Budget cards show your limit, spending, remaining amount and progress. Spending comes only from expenses in the same category and month; income does not count toward spending.',
+          'Budgets warn from 80% used and are exceeded only above 100%. Remaining amounts can be negative. Budget alerts in Settings controls warning banners; spending and exceeded amounts stay visible.',
         ],
       },
     ],
@@ -40,25 +48,27 @@ const guideGroups = [
     title: 'Understand Your Finances',
     sections: [
       {
-        title: 'Reports', icon: 'transactions', summary: 'General financial and budget analysis.',
+        title: 'Reports', icon: 'transactions', summary: 'Financial and budget analysis.',
         paragraphs: [
-          'The Reports tab gives a broader view of your income, expenses, net balance and transaction counts.',
-          'Review spending by category, your top spending category and budget-related totals. Choose Monthly Summary to review a particular month.',
-        ],
-      },
-      {
-        title: 'Transaction Statistics', icon: 'info', summary: 'Overall transaction behavior across all dates.',
-        paragraphs: [
-          'Open Transactions and tap Statistics. This screen shows total transactions, net balance (income minus expenses), average income, average expense, income and expense counts, highest income and highest expense.',
-          'It also compares income and expenses and shows spending per category, largest first, with how many expenses each has. These are overall statistics, not a report for a specific month.',
+          'The Reports tab shows your income, expenses, net balance and transaction counts for the selected period: this month or all time. Choose which one opens first with Default report period in Settings.',
+          'Spending by category shows how much you spent in each category and its share of your expenses. Expenses without a category appear as Uncategorized so they still count in your totals.',
+          'The budget summary compares this month\'s budgets with this month\'s spending. Choose Monthly Summary to review a particular month.',
         ],
       },
       {
         title: 'Monthly Summary', icon: 'wallet', summary: 'Financial activity for a selected month.',
         paragraphs: [
           'Open Reports and choose Monthly Summary. Use the previous and next arrows to select a month.',
-          'Only transactions dated in the selected month and year contribute to monthly income, expenses, net balance, transaction counts, category spending and largest transactions.',
+          'Only transactions dated from the first to the last day of the selected month contribute to monthly income, expenses, balance, transaction counts, category spending and largest transactions.',
+          'For example, 5,000 EGP of income and 1,500 EGP of expenses in a month give a monthly balance of 3,500 EGP.',
           'If the month has no transactions, an empty message appears. You can select another month or use View Transactions to return to the list.',
+        ],
+      },
+      {
+        title: 'Transaction Statistics', icon: 'info', summary: 'Overall transaction behavior across all dates.',
+        paragraphs: [
+          'Open Transactions and tap Statistics. This screen shows total transactions, net balance, average income, average expense, income and expense counts, highest income and highest expense.',
+          'It also compares income and expenses and shows overall category spending. These are overall statistics, not a report for a specific month.',
         ],
       },
     ],
@@ -67,10 +77,18 @@ const guideGroups = [
     title: 'Profile & Access',
     sections: [
       {
-        title: 'Profile & Settings', icon: 'profile', summary: 'Your account and application preferences.',
+        title: 'Profile', icon: 'profile', summary: 'Your account details.',
         paragraphs: [
-          'Open Profile using the Dashboard profile icon to view your account name and email. Settings and Log Out are available from Profile.',
-          'Settings displays currency, language and theme information. The Notifications switch is a local demo preference only: it does not send notifications and is not saved.',
+          'Open Profile using the Dashboard profile icon. It shows your name, email address and the date you joined.',
+          'Tap Edit Profile to change your name. A name must be between 2 and 50 characters. If it cannot be saved, an error message explains why and your previous name is kept.',
+          'Settings and Log Out are also available from Profile.',
+        ],
+      },
+      {
+        title: 'Settings', icon: 'settings', summary: 'Preferences saved on this device.',
+        paragraphs: [
+          'Budget alerts shows a warning when spending goes over a budget. Show decimals shows amounts with piastres. Default report period chooses whether Reports opens on this month or all time.',
+          'Changes are saved automatically on this device and stay after you close the app. Each account on the device has its own preferences. Use Reset to defaults to restore the original settings.',
           'Open About SmartExpenseTracker for application and project information, or Help & Support for this guide.',
         ],
       },
@@ -78,8 +96,8 @@ const guideGroups = [
         title: 'Login & Sign Up', icon: 'profile', summary: 'Access your account securely.',
         paragraphs: [
           'Log in with your account email and password. To register, choose Sign Up and enter your name, email and matching passwords of at least six characters.',
-          'Successful authentication opens the Dashboard. If email confirmation is requested, check your inbox and confirm your account before logging in. Log Out signs you out and returns you to Login.',
-          'Transactions and budgets are still temporary sample data stored in memory. Changes are not saved to your account and reset when you sign out or restart the application.',
+          'Successful authentication opens the Dashboard. If email confirmation is requested, check your inbox and confirm your account before logging in.',
+          'You stay signed in after closing the app. Log Out signs you out, clears your data from the screen and returns you to Login. Your records stay saved in your account for next time.',
         ],
       },
     ],
@@ -88,11 +106,14 @@ const guideGroups = [
 
 const faqs = [
   { question: 'How do I add a transaction?', answer: 'In Transactions, tap Add Transaction. Choose Expense or Income, enter an amount, category and date, optionally add a note, then tap Add Transaction to save.' },
-  { question: 'How do I edit a transaction?', answer: 'In the Transactions list, find the transaction and tap Edit below it. Update the fields and tap Save Changes. Tapping the transaction itself opens its details.' },
-  { question: 'How do I delete a transaction?', answer: 'Tap Delete below the transaction in the list, then Confirm Delete. Choose Cancel if you want to keep it.' },
-  { question: 'How do I create a budget?', answer: 'Open Budget, pick a month, tap Add Budget, choose a category and enter a positive spending limit. Tap Save Budget.' },
-  { question: 'Can I create my own budget category?', answer: 'Yes. Open Budget and tap Manage Categories (or Manage categories in the budget form), then add a category such as Pet Care. It then appears in the category list.' },
-  { question: 'Where can I see my spending analysis?', answer: 'Reports provides general financial, category and budget analysis. Statistics, accessed from Transactions, shows overall transaction behavior. Monthly Summary, accessed from Reports, shows activity for one selected month.' },
+  { question: 'How do I edit or delete a transaction?', answer: 'In the Transactions list, tap Edit below the transaction, update the fields and tap Save Changes. To remove it, tap Delete and then Confirm Delete.' },
+  { question: 'Is my data saved?', answer: 'Yes. Transactions, categories, budgets and your profile are saved to your account in the cloud, so they are still there after you log out or restart the app. Only you can see them.' },
+  { question: 'How do I create a budget?', answer: 'Open Budget, tap Add Budget, choose a category, month and year, and enter a spending limit greater than 0. Tap Save Budget.' },
+  { question: 'Why can\'t I add a second budget for the same category?', answer: 'Each category can have one budget per month. Edit the existing budget to change its amount, or choose a different month.' },
+  { question: 'Why do I see "Uncategorized" in Reports?', answer: 'Expenses with no category, or whose category was deleted, are grouped as Uncategorized so your totals stay correct. Edit the transaction to give it a category.' },
+  { question: 'How do I change my name?', answer: 'Open Profile, tap Edit Profile, enter a name between 2 and 50 characters and tap Save.' },
+  { question: 'Do my settings move to another phone?', answer: 'No. Preferences are saved on the device you change them on. Your financial records are saved to your account and appear on any device you log in on.' },
+  { question: 'Where can I see my spending analysis?', answer: 'Reports provides financial, category and budget analysis. Statistics, accessed from Transactions, shows overall transaction behavior. Monthly Summary, accessed from Reports, shows activity for one selected month.' },
 ];
 
 export default function HelpScreen() {

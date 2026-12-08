@@ -1,51 +1,58 @@
-import { useTransactions } from '@/context/transactions';
-import { useBudgetViewModel } from '@/features/budget/viewmodels/useBudgetViewModel';
+import { useState } from 'react';
 
-export interface CategoryReport {
-  category: string;
-  amount: number;
-  percentage: number;
-}
+import { usePreferences } from '@/context/preferences';
+import { formatAmount } from '@/features/reports/formatAmount';
+import {
+  calculateBudgetSummary,
+  calculateCategorySpending,
+  calculateTotals,
+  filterByMonth,
+  type CategorySpending,
+} from '@/features/reports/reportCalculations';
+import { useReportData } from '@/features/reports/viewmodels/useReportData';
+import type { ReportPeriod } from '@/models/Preferences';
+
+export type CategoryReport = CategorySpending;
 
 export function useReportsViewModel() {
-  const { transactions } = useTransactions();
-  const budgetSummary = useBudgetViewModel();
-  let totalIncome = 0;
-  let totalExpenses = 0;
-  let incomeCount = 0;
-  let expenseCount = 0;
-  const categories: { category: string; amount: number }[] = [];
+  const { preferences } = usePreferences();
+  const data = useReportData();
+  const [selectedPeriod, setSelectedPeriod] = useState<ReportPeriod | null>(null);
+  const period = selectedPeriod ?? preferences.defaultReportPeriod;
 
-  for (const transaction of transactions) {
-    if (transaction.type === 'income') {
-      totalIncome += transaction.amount;
-      incomeCount += 1;
-    } else {
-      totalExpenses += transaction.amount;
-      expenseCount += 1;
-      const category = transaction.category.trim();
-      const existing = categories.find((item) => item.category.toLowerCase() === category.toLowerCase());
-      if (existing) existing.amount += transaction.amount;
-      else categories.push({ category, amount: transaction.amount });
-    }
-  }
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = today.getMonth() + 1;
+  const monthLabel = today.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 
-  const categoryReports: CategoryReport[] = categories.map((item) => ({
-    ...item,
-    percentage: totalExpenses > 0 ? Math.min(100, Math.max(0, item.amount / totalExpenses * 100)) : 0,
-  }));
-  let topCategory: CategoryReport | undefined;
-  for (const category of categoryReports) {
-    if (!topCategory || category.amount > topCategory.amount) topCategory = category;
-  }
+  const periodTransactions = period === 'month' ? filterByMonth(data.transactions, year, month) : data.transactions;
+  const totals = calculateTotals(periodTransactions);
+  const categoryReports = calculateCategorySpending(periodTransactions, data.categories);
+  const budget = calculateBudgetSummary(data.budgets, data.transactions, data.categories, year, month);
+  const overBudget = preferences.budgetAlerts ? budget.items.filter((item) => item.isOverBudget) : [];
 
   return {
-    totalIncome, totalExpenses, netBalance: totalIncome - totalExpenses,
-    incomeCount, expenseCount, totalCount: transactions.length,
-    categoryReports, topCategory,
-    hasBudgets: budgetSummary.budgetSummaries.length > 0,
-    totalBudget: budgetSummary.totalBudget,
-    budgetSpent: budgetSummary.totalSpent,
-    remainingBudget: budgetSummary.remaining,
+    period,
+    setPeriod: setSelectedPeriod,
+    periodLabel: period === 'month' ? monthLabel : 'All time',
+    monthLabel,
+    isLoading: data.isLoading,
+    error: data.error,
+    refresh: data.refresh,
+    format: (amount: number) => formatAmount(amount, preferences.showDecimals),
+    totalIncome: totals.totalIncome,
+    totalExpenses: totals.totalExpenses,
+    netBalance: totals.balance,
+    incomeCount: totals.incomeCount,
+    expenseCount: totals.expenseCount,
+    totalCount: totals.incomeCount + totals.expenseCount,
+    hasAnyTransactions: data.transactions.length > 0,
+    categoryReports,
+    topCategory: categoryReports[0],
+    hasBudgets: budget.items.length > 0,
+    totalBudget: budget.totalBudget,
+    budgetSpent: budget.totalSpent,
+    remainingBudget: budget.remaining,
+    overBudget,
   };
 }

@@ -2,6 +2,7 @@ import type { Session, User } from '@supabase/supabase-js';
 import { createContext, useContext, useEffect, useState, type PropsWithChildren } from 'react';
 import { AppState, Platform } from 'react-native';
 
+import { saveProfileName } from '@/features/profile/profileService';
 import { supabase } from '@/lib/supabase';
 import type { Profile } from '@/models/Profile';
 
@@ -14,6 +15,7 @@ interface AuthContextValue {
   isProfileLoading: boolean;
   profileError: string | null;
   retryProfile: () => void;
+  updateProfile: (fullName: string) => Promise<Profile>;
   signUp: (name: string, email: string, password: string) => Promise<Session | null>;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -165,6 +167,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
     if (userId) setProfileAttempt((current) => current + 1);
   }
 
+  async function updateProfile(fullName: string): Promise<Profile> {
+    const profile = await saveProfileName(supabase, userId, fullName);
+    setProfileState((current) => current.userId === profile.id ? { ...current, profile, error: null } : current);
+    return profile;
+  }
+
   async function signUp(name: string, email: string, password: string): Promise<Session | null> {
     const { data, error: signUpError } = await supabase.auth.signUp({
       email,
@@ -192,6 +200,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       isProfileLoading: !!userId && (profileState.userId !== userId || profileState.isLoading),
       profileError: userId && profileState.userId === userId ? profileState.error : null,
       retryProfile,
+      updateProfile,
     }}>
       {children}
     </AuthContext.Provider>

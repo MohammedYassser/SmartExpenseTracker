@@ -3,17 +3,17 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Colors, ui } from '@/constants/styles';
 import type { CategoryReport } from '@/features/reports/viewmodels/useReportsViewModel';
 
-export default function CategoryReportItem({ report }: { report: CategoryReport }) {
+export default function CategoryReportItem({ report, format }: { report: CategoryReport; format: (amount: number) => string }) {
   return (
     <View style={[ui.card, styles.card]}>
-      <Text style={ui.sectionTitle}>{report.category}</Text>
+      <Text style={ui.sectionTitle}>{report.name}</Text>
       <Text style={styles.amount}>
-        {report.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        {format(report.amount)} EGP
       </Text>
       <Text style={ui.subtitle}>{report.percentage.toFixed(1)}% of total expenses</Text>
       <View
         accessibilityRole="progressbar"
-        accessibilityLabel={`${report.category} share of expenses`}
+        accessibilityLabel={`${report.name} share of expenses`}
         accessibilityValue={{ min: 0, max: 100, now: report.percentage }}
         style={styles.track}>
         <View style={[styles.fill, { width: `${report.percentage}%` }]} />
