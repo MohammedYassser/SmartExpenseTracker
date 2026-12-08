@@ -1,14 +1,10 @@
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import AppIcon from '@/components/AppIcon';
 import { Colors, ui } from '@/constants/styles';
 import { useMonthlySummaryViewModel } from '@/features/reports/viewmodels/useMonthlySummaryViewModel';
-
-function formatAmount(amount: number) {
-  return amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
 
 export default function MonthlySummaryScreen() {
   const [selectedMonth, setSelectedMonth] = useState(() => {
@@ -17,7 +13,8 @@ export default function MonthlySummaryScreen() {
   });
   const year = selectedMonth.getFullYear();
   const month = selectedMonth.getMonth();
-  const summary = useMonthlySummaryViewModel(year, month);
+  const summary = useMonthlySummaryViewModel(year, month + 1);
+  const formatAmount = summary.format;
   const monthLabel = selectedMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 
   function returnToReports() {
@@ -46,7 +43,21 @@ export default function MonthlySummaryScreen() {
           </Pressable>
         </View>
 
-        {summary.totalCount === 0 ? (
+        {summary.error ? (
+          <View style={[ui.card, styles.group]}>
+            <Text style={ui.error}>{summary.error}</Text>
+            <Pressable accessibilityRole="button" onPress={() => { void summary.refresh(); }} style={ui.linkButton}>
+              <Text style={ui.link}>Try again</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        {summary.isLoading ? (
+          <View style={[ui.iconRow, styles.group]}>
+            <ActivityIndicator color={Colors.accent} />
+            <Text style={ui.subtitle}>Loading {monthLabel}…</Text>
+          </View>
+        ) : summary.totalCount === 0 ? (
           <View style={[ui.card, styles.group]}>
             <AppIcon name="transactions" size={26} />
             <Text style={ui.sectionTitle}>No transactions this month</Text>
@@ -94,16 +105,16 @@ export default function MonthlySummaryScreen() {
                 <>
                   <View style={styles.insight}>
                     <Text style={styles.eyebrow}>TOP CATEGORY THIS MONTH</Text>
-                    <Text style={ui.sectionTitle}>{summary.topCategory.category}</Text>
+                    <Text style={ui.sectionTitle}>{summary.topCategory.name}</Text>
                     <Text style={styles.value}>{formatAmount(summary.topCategory.amount)} EGP</Text>
                   </View>
                   {summary.categoryReports.map((category) => (
-                    <View key={category.category} style={styles.group}>
+                    <View key={category.categoryId ?? 'uncategorized'} style={styles.group}>
                       <View style={styles.row}>
-                        <Text style={styles.categoryLabel}>{category.category}</Text>
+                        <Text style={styles.categoryLabel}>{category.name}</Text>
                         <Text style={styles.categoryAmount}>{formatAmount(category.amount)}</Text>
                       </View>
-                      <View accessibilityRole="progressbar" accessibilityLabel={`${category.category} share of monthly expenses`} accessibilityValue={{ min: 0, max: 100, now: category.percentage }} style={styles.track}>
+                      <View accessibilityRole="progressbar" accessibilityLabel={`${category.name} share of monthly expenses`} accessibilityValue={{ min: 0, max: 100, now: category.percentage }} style={styles.track}>
                         <View style={[styles.fill, { width: `${category.percentage}%` }]} />
                       </View>
                       <Text style={styles.caption}>{category.percentage.toFixed(1)}% of this month's expenses</Text>
@@ -111,6 +122,34 @@ export default function MonthlySummaryScreen() {
                   ))}
                 </>
               ) : <Text style={ui.subtitle}>No expenses recorded for {monthLabel}.</Text>}
+            </View>
+
+            <Text style={styles.heading}>Budgets This Month</Text>
+            <View style={[ui.card, styles.group]}>
+              {summary.budget.items.length > 0 ? (
+                <>
+                  {summary.budget.items.map((item) => (
+                    <View key={item.budgetId} style={styles.group}>
+                      <View style={styles.row}>
+                        <Text style={styles.categoryLabel}>{item.categoryName}</Text>
+                        <Text style={styles.categoryAmount}>{formatAmount(item.spent)} / {formatAmount(item.budgeted)}</Text>
+                      </View>
+                      <View accessibilityRole="progressbar" accessibilityLabel={`${item.categoryName} budget used`} accessibilityValue={{ min: 0, max: 100, now: Math.min(100, item.percentUsed) }} style={styles.track}>
+                        <View style={[styles.fill, item.isOverBudget && styles.overFill, { width: `${Math.min(100, item.percentUsed)}%` }]} />
+                      </View>
+                      {item.isOverBudget && summary.showBudgetAlerts ? (
+                        <Text style={[styles.caption, ui.expense]}>Over budget by {formatAmount(-item.remaining)} EGP</Text>
+                      ) : (
+                        <Text style={styles.caption}>{formatAmount(item.remaining)} EGP remaining</Text>
+                      )}
+                    </View>
+                  ))}
+                  <View style={[styles.row, styles.budgetTotal]}>
+                    <Text style={styles.categoryLabel}>Total remaining</Text>
+                    <Text style={[styles.categoryAmount, summary.budget.remaining < 0 && ui.expense]}>{formatAmount(summary.budget.remaining)} EGP</Text>
+                  </View>
+                </>
+              ) : <Text style={ui.subtitle}>No budgets set for {monthLabel}.</Text>}
             </View>
 
             <Text style={styles.heading}>Largest Transactions This Month</Text>
@@ -124,7 +163,7 @@ export default function MonthlySummaryScreen() {
                   {item.transaction ? (
                     <>
                       <Text style={[styles.value, { color: item.color }]}>{formatAmount(item.transaction.amount)} EGP</Text>
-                      <Text style={ui.subtitle}>{item.transaction.category} · {item.transaction.date}</Text>
+                      <Text style={ui.subtitle}>{summary.categoryName(item.transaction)} · {item.transaction.date}</Text>
                       {item.transaction.note ? <Text style={styles.caption}>{item.transaction.note}</Text> : null}
                     </>
                   ) : <Text style={ui.subtitle}>No {item.icon} transactions this month.</Text>}
@@ -166,6 +205,8 @@ const styles = StyleSheet.create({
   categoryAmount: { flexShrink: 1, fontSize: 15, fontWeight: '600', color: Colors.text, textAlign: 'right' },
   track: { height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: Colors.accentLight },
   fill: { height: '100%', backgroundColor: Colors.accent },
+  overFill: { backgroundColor: Colors.expense },
+  budgetTotal: { paddingTop: 12, borderTopWidth: 1, borderTopColor: Colors.border },
   largest: { gap: 8, paddingVertical: 4 },
   back: { marginTop: 12 },
 });
