@@ -9,7 +9,7 @@ import { useBudgetViewModel } from '@/features/budget/viewmodels/useBudgetViewMo
 
 export default function BudgetDetailsScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { findSummary, deleteBudget, isLoading, isSaving, error: retrievalError, refreshBudgets, showTotals, isStale } = useBudgetViewModel();
+  const { findSummary, deleteBudget, isLoading, isSaving, error: retrievalError, refreshBudgets, showTotals, isStale, showBudgetAlerts } = useBudgetViewModel();
   const summary = typeof id === 'string' ? findSummary(id) : undefined;
   const [editing, setEditing] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -57,7 +57,7 @@ export default function BudgetDetailsScreen() {
           <BudgetForm key={summary.budget.id} budget={summary.budget} onSaved={() => setEditing(false)} onCancel={() => setEditing(false)} />
         ) : (
           <>
-            <BudgetCard budget={summary.budget} categoryName={summary.categoryName} status={summary.status} />
+            <BudgetCard budget={summary.budget} categoryName={summary.categoryName} status={summary.status} showAlerts={showBudgetAlerts} />
             {confirmingDelete ? (
               <View style={ui.card}>
                 <Text style={ui.sectionTitle}>Delete this budget?</Text>

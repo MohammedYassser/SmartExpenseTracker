@@ -10,11 +10,12 @@ interface BudgetCardProps {
   categoryName: string;
   status: BudgetStatus;
   onPress?: () => void;
+  showAlerts?: boolean;
 }
 
 const money = (value: number) => value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export default function BudgetCard({ budget, categoryName, status, onPress }: BudgetCardProps) {
+export default function BudgetCard({ budget, categoryName, status, onPress, showAlerts = true }: BudgetCardProps) {
   const barWidth = Math.min(100, Math.max(0, status.percentUsed));
   const barColor = status.level === 'exceeded' ? Colors.expense : status.level === 'warning' ? Colors.warning : Colors.accent;
   const percentText = `${Math.round(status.percentUsed)}% used`;
@@ -34,13 +35,13 @@ export default function BudgetCard({ budget, categoryName, status, onPress }: Bu
         <View style={[styles.fill, { width: `${barWidth}%`, backgroundColor: barColor }]} />
       </View>
       <Text style={ui.hint}>{percentText}</Text>
-      {status.level === 'warning' ? (
+      {showAlerts && status.level === 'warning' ? (
         <Text accessibilityRole="alert" style={[styles.banner, styles.warning]}>
           Warning: you have used {Math.round(status.percentUsed)}% of this budget.
         </Text>
       ) : null}
       {status.level === 'exceeded' ? (
-        <Text accessibilityRole="alert" style={[styles.banner, styles.exceeded]}>
+        <Text accessibilityRole={showAlerts ? "alert" : "text"} style={showAlerts ? [styles.banner, styles.exceeded] : ui.expense}>
           Budget exceeded by {money(status.exceededBy)} EGP.
         </Text>
       ) : null}

@@ -46,6 +46,7 @@ export default function MonthlySummaryScreen() {
         {summary.error ? (
           <View style={[ui.card, styles.group]}>
             <Text style={ui.error}>{summary.error}</Text>
+            {summary.isStale ? <Text style={ui.hint}>Previously loaded monthly information may be outdated.</Text> : null}
             <Pressable accessibilityRole="button" onPress={() => { void summary.refresh(); }} style={ui.linkButton}>
               <Text style={ui.link}>Try again</Text>
             </Pressable>
@@ -57,7 +58,7 @@ export default function MonthlySummaryScreen() {
             <ActivityIndicator color={Colors.accent} />
             <Text style={ui.subtitle}>Loading {monthLabel}…</Text>
           </View>
-        ) : summary.totalCount === 0 ? (
+        ) : !summary.showData ? null : summary.totalCount === 0 ? (
           <View style={[ui.card, styles.group]}>
             <AppIcon name="transactions" size={26} />
             <Text style={ui.sectionTitle}>No transactions this month</Text>
@@ -137,8 +138,8 @@ export default function MonthlySummaryScreen() {
                       <View accessibilityRole="progressbar" accessibilityLabel={`${item.categoryName} budget used`} accessibilityValue={{ min: 0, max: 100, now: Math.min(100, item.percentUsed) }} style={styles.track}>
                         <View style={[styles.fill, item.isOverBudget && styles.overFill, { width: `${Math.min(100, item.percentUsed)}%` }]} />
                       </View>
-                      {item.isOverBudget && summary.showBudgetAlerts ? (
-                        <Text style={[styles.caption, ui.expense]}>Over budget by {formatAmount(-item.remaining)} EGP</Text>
+                      {item.isOverBudget ? (
+                        <Text style={[styles.caption, ui.expense]}>{summary.showBudgetAlerts ? 'Over budget by' : 'Exceeded by'} {formatAmount(-item.remaining)} EGP</Text>
                       ) : (
                         <Text style={styles.caption}>{formatAmount(item.remaining)} EGP remaining</Text>
                       )}

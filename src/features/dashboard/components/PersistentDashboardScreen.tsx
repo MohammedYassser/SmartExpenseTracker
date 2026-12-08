@@ -16,7 +16,7 @@ export default function PersistentDashboardScreen({ categories }: { categories: 
       <View style={styles.headingRow}>
         <View style={styles.headingText}>
           <Text style={styles.greeting}>Good day, {vm.displayName}</Text>
-          <Text style={ui.subtitle}>Here's your financial overview.</Text>
+          <Text style={ui.subtitle}>Here&apos;s your financial overview.</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Profile" disabled={vm.isNavigationDisabled}
           onPress={() => vm.navigate(() => router.push('/profile'))}

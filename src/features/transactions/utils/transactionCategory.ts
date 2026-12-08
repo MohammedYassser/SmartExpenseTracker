@@ -6,7 +6,7 @@ export function resolveTransactionCategory(transaction: PersistentTransaction, c
   const name = category?.name ?? null;
   const label = name ?? (transaction.categoryId === null ? 'No category'
     : categories.isLoading ? 'Loading category…'
-    : categories.error ? 'Category information unavailable'
+    : categories.retrievalError ? 'Category information unavailable'
     : 'Unavailable category');
   return { name, label };
 }

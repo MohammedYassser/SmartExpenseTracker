@@ -29,7 +29,7 @@ export function useReportsViewModel() {
   const totals = calculateTotals(periodTransactions);
   const categoryReports = calculateCategorySpending(periodTransactions, data.categories);
   const budget = calculateBudgetSummary(data.budgets, data.transactions, data.categories, year, month);
-  const overBudget = preferences.budgetAlerts ? budget.items.filter((item) => item.isOverBudget) : [];
+  const overBudget = budget.items.filter((item) => item.isOverBudget);
 
   return {
     period,
@@ -38,6 +38,8 @@ export function useReportsViewModel() {
     monthLabel,
     isLoading: data.isLoading,
     error: data.error,
+    showData: data.showData,
+    isStale: data.isStale,
     refresh: data.refresh,
     format: (amount: number) => formatAmount(amount, preferences.showDecimals),
     totalIncome: totals.totalIncome,
@@ -54,5 +56,6 @@ export function useReportsViewModel() {
     budgetSpent: budget.totalSpent,
     remainingBudget: budget.remaining,
     overBudget,
+    showBudgetAlerts: preferences.budgetAlerts,
   };
 }

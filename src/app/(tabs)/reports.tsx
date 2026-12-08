@@ -29,7 +29,7 @@ export default function ReportsScreen() {
     <FlatList
       style={ui.container}
       contentContainerStyle={ui.content}
-      data={report.categoryReports}
+      data={report.showData ? report.categoryReports : []}
       keyExtractor={(item) => item.categoryId ?? 'uncategorized'}
       renderItem={({ item }) => <CategoryReportItem report={item} format={format} />}
       refreshControl={<RefreshControl refreshing={report.isLoading} onRefresh={() => { void report.refresh(); }} tintColor={Colors.accent} />}
@@ -60,7 +60,7 @@ export default function ReportsScreen() {
           </View>
           <Text accessibilityLiveRegion="polite" style={[ui.hint, styles.periodLabel]}>Showing {report.periodLabel}</Text>
 
-          {report.isLoading && !report.hasAnyTransactions ? (
+          {report.isLoading ? (
             <View style={[ui.iconRow, styles.section]}>
               <ActivityIndicator color={Colors.accent} />
               <Text style={ui.subtitle}>Loading your reports…</Text>
@@ -69,12 +69,14 @@ export default function ReportsScreen() {
           {report.error ? (
             <View style={[ui.card, styles.section]}>
               <Text style={ui.error}>{report.error}</Text>
+                {report.isStale ? <Text style={ui.hint}>Previously loaded reports may be outdated.</Text> : null}
               <Pressable accessibilityRole="button" onPress={() => { void report.refresh(); }} style={ui.linkButton}>
                 <Text style={ui.link}>Try again</Text>
               </Pressable>
             </View>
           ) : null}
 
+          {report.showData ? <>
           {!report.isLoading && report.totalCount === 0 ? (
             <View style={[ui.card, styles.section]}>
               <Text style={ui.sectionTitle}>{report.hasAnyTransactions ? `No transactions in ${report.periodLabel}.` : 'No transaction data yet.'}</Text>
@@ -88,8 +90,8 @@ export default function ReportsScreen() {
           ) : null}
 
           {report.overBudget.length > 0 ? (
-            <View style={[ui.card, styles.section, styles.alertCard]}>
-              <View style={ui.iconRow}><AppIcon name="info" color={Colors.expense} size={18} /><Text style={[ui.sectionTitle, ui.expense]}>Budget exceeded</Text></View>
+            <View style={[ui.card, styles.section, report.showBudgetAlerts && styles.alertCard]}>
+              <View style={ui.iconRow}><AppIcon name="info" color={Colors.expense} size={18} /><Text style={[ui.sectionTitle, ui.expense]}>{report.showBudgetAlerts ? 'Budget exceeded' : 'Over-budget amounts'}</Text></View>
               {report.overBudget.map((item) => (
                 <Text key={item.budgetId} style={styles.alertText}>
                   {item.categoryName}: {format(-item.remaining)} EGP over the {format(item.budgeted)} EGP budget
@@ -111,10 +113,11 @@ export default function ReportsScreen() {
             <Text style={[styles.amount, styles.balance, report.netBalance < 0 && ui.expense]}>{format(report.netBalance)} EGP</Text>
           </View>
           <Text style={[ui.sectionTitle, styles.section]}>Spending by Category</Text>
+          </> : null}
         </View>
       }
-      ListEmptyComponent={<Text style={ui.emptyText}>No expenses in {report.periodLabel}.</Text>}
-      ListFooterComponent={
+      ListEmptyComponent={report.showData ? <Text style={ui.emptyText}>No expenses in {report.periodLabel}.</Text> : undefined}
+      ListFooterComponent={report.showData ?
         <View>
           <View style={[ui.card, styles.section]}>
             <Text style={ui.sectionTitle}>Top Spending Category</Text>
@@ -142,7 +145,7 @@ export default function ReportsScreen() {
               <Text style={ui.link}>View Budget</Text>
             </Pressable>
           </View>
-        </View>
+        </View> : undefined
       }
     />
   );

@@ -11,7 +11,7 @@ import { useBudgetViewModel } from '@/features/budget/viewmodels/useBudgetViewMo
 
 export default function BudgetScreen() {
   const [period, setPeriod] = useState<BudgetPeriod>(currentPeriod);
-  const { budgetSummaries, totalBudget, totalSpent, remaining, warningCount, exceededCount, isLoading, error, refreshBudgets, showTotals, isStale } = useBudgetViewModel(period);
+  const { budgetSummaries, totalBudget, totalSpent, remaining, warningCount, exceededCount, isLoading, error, refreshBudgets, showTotals, isStale, showBudgetAlerts } = useBudgetViewModel(period);
   const format = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
 
   return (
@@ -41,8 +41,8 @@ export default function BudgetScreen() {
               </View>
             </View>
             <Text style={ui.hint}>Budgets and spending for {formatPeriod(period)}.</Text>
-            {exceededCount > 0 ? <Text style={[ui.hint, ui.expense]}>{exceededCount} {exceededCount === 1 ? 'budget' : 'budgets'} exceeded.</Text> : null}
-            {warningCount > 0 ? <Text style={[ui.hint, { color: Colors.warning }]}>{warningCount} {warningCount === 1 ? 'budget is' : 'budgets are'} at 80% or more.</Text> : null}
+            {showBudgetAlerts && exceededCount > 0 ? <Text style={[ui.hint, ui.expense]}>{exceededCount} {exceededCount === 1 ? 'budget' : 'budgets'} exceeded.</Text> : null}
+            {showBudgetAlerts && warningCount > 0 ? <Text style={[ui.hint, { color: Colors.warning }]}>{warningCount} {warningCount === 1 ? 'budget is' : 'budgets are'} at 80% or more.</Text> : null}
           </View> : null}
           <Pressable
             accessibilityRole="button"
@@ -70,6 +70,7 @@ export default function BudgetScreen() {
           budget={item.budget}
           categoryName={item.categoryName}
           status={item.status}
+          showAlerts={showBudgetAlerts}
           onPress={() => router.push({ pathname: '/budget-details', params: { id: item.budget.id } })}
         />
       )}

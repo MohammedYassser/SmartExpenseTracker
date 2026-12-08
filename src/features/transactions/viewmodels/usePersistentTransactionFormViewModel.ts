@@ -197,7 +197,7 @@ function usePersistentTransactionFormViewModel(
     transactionsError: transactionError,
     categories: availableCategories, selectedCategory,
     categoriesLoading: categories.isLoading,
-    categoriesError: categories.error ? 'Category service reported an error. Use an available category or retry.' : null,
+    categoriesError: categories.retrievalError ? 'Category service reported an error. Use an available category or retry.' : null,
     categoryName, categoryError, changeField, changeCategoryName,
     submit, createCategory,
     retryCategories: () => retry('categories'),

@@ -34,7 +34,7 @@ export function usePersistentTransactionCollection(categories: CategoriesContext
   const transactions = context.transactions.filter((item) => item.userId === userId);
   const isBusy = operation !== null || context.isLoading || context.isSaving || categories.isSaving;
   const transactionError = context.retrievalError;
-  const categoryError = categoryRetryError ?? (categories.error ? 'Category information may be incomplete. Retry categories.' : null);
+  const categoryError = categoryRetryError ?? (categories.retrievalError ? 'Category information may be incomplete. Retry categories.' : null);
 
   async function refresh(target: 'transactions' | 'categories') {
     const token = lifecycle.current;

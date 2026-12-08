@@ -1,3 +1,4 @@
+import { usePreferences } from '@/context/preferences';
 import { useBudgets } from '@/context/budgets';
 import { useCategories, useCategoryLookup } from '@/context/categories';
 import { usePersistentTransactions } from '@/context/persistentTransactions';
@@ -17,6 +18,7 @@ export interface BudgetSummary {
 
 /** Budgets for one month/year, with spending, remaining amount and warning level. */
 export function useBudgetViewModel(period: BudgetPeriod = currentPeriod()) {
+  const { preferences } = usePreferences();
   const { budgets, isLoading: budgetsLoading, retrievalError: budgetsError, refreshBudgets, deleteBudget, isSaving } = useBudgets();
   const { transactions, isLoading: transactionsLoading, retrievalError: transactionsError, refreshTransactions } = usePersistentTransactions();
   const { categories, isLoading: categoriesLoading, retrievalError: categoriesError, refreshCategories } = useCategories();
@@ -52,6 +54,7 @@ export function useBudgetViewModel(period: BudgetPeriod = currentPeriod()) {
     isSaving,
     error: retrievalError,
     showTotals,
+    showBudgetAlerts: preferences.budgetAlerts,
     isStale: !!retrievalError && budgets.length > 0,
     refreshBudgets: async () => {
       await Promise.all([refreshBudgets().catch(() => undefined), refreshCategories().catch(() => undefined), refreshTransactions().catch(() => undefined)]);

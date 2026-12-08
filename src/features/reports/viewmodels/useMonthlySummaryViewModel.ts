@@ -30,6 +30,8 @@ export function useMonthlySummaryViewModel(year: number, month: number) {
     categoryReports: summary.categorySpending,
     isLoading: data.isLoading,
     error: data.error,
+    showData: data.showData,
+    isStale: data.isStale,
     refresh: data.refresh,
     canGoNext: monthIndex(year, month) < latestIndex,
     budget,
