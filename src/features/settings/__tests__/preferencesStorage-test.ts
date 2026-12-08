@@ -9,10 +9,6 @@ import {
 } from '../preferencesStorage';
 import { DEFAULT_PREFERENCES } from '@/models/Preferences';
 
-jest.mock('@react-native-async-storage/async-storage', () =>
-  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
-);
-
 beforeEach(async () => {
   await AsyncStorage.clear();
   jest.restoreAllMocks();

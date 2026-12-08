@@ -117,7 +117,7 @@ export default function MonthlySummaryScreen() {
                       <View accessibilityRole="progressbar" accessibilityLabel={`${category.name} share of monthly expenses`} accessibilityValue={{ min: 0, max: 100, now: category.percentage }} style={styles.track}>
                         <View style={[styles.fill, { width: `${category.percentage}%` }]} />
                       </View>
-                      <Text style={styles.caption}>{category.percentage.toFixed(1)}% of this month's expenses</Text>
+                      <Text style={styles.caption}>{category.percentage.toFixed(1)}% of this month&apos;s expenses</Text>
                     </View>
                   ))}
                 </>

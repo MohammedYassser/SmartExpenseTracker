@@ -34,7 +34,7 @@ function AuthenticatedLayout() {
           <View style={ui.container}>
             {!session && error ? (
               <View style={ui.content}>
-                <Text style={ui.error}>We couldn't restore your session. Please log in again.</Text>
+                <Text style={ui.error}>We couldn&apos;t restore your session. Please log in again.</Text>
               </View>
             ) : null}
             <Stack screenOptions={{

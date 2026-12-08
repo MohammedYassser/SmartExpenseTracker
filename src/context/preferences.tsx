@@ -27,8 +27,6 @@ export function PreferencesProvider({ userId, children }: { userId: string | nul
 
   useEffect(() => {
     let isCurrent = true;
-    setIsLoading(true);
-    setError(null);
     loadPreferences(userId)
       .then((loaded) => {
         if (!isCurrent) return;
@@ -80,7 +78,11 @@ export function PreferencesProvider({ userId, children }: { userId: string | nul
     return persist({ ...DEFAULT_PREFERENCES }, previous, () => clearPreferences(userId));
   }, [persist, userId]);
 
-  const reloadPreferences = useCallback(() => setAttempt((current) => current + 1), []);
+  const reloadPreferences = useCallback(() => {
+    setIsLoading(true);
+    setError(null);
+    setAttempt((current) => current + 1);
+  }, []);
 
   return (
     <PreferencesContext.Provider value={{ preferences, isLoading, isSaving, error, updatePreference, resetPreferences, reloadPreferences }}>

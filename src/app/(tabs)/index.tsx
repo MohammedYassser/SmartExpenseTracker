@@ -19,7 +19,7 @@ export default function DashboardScreen() {
       <View style={styles.headingRow}>
         <View style={styles.headingText}>
           <Text style={styles.greeting}>Good day, {displayName}</Text>
-          <Text style={ui.subtitle}>Here's your financial overview.</Text>
+          <Text style={ui.subtitle}>Here&apos;s your financial overview.</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Profile" onPress={() => router.push('/profile')} style={({ pressed }) => [styles.profileAction, pressed && ui.pressed]}>
           <AppIcon name="profile" size={28} />
