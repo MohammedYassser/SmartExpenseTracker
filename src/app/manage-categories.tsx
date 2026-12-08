@@ -32,8 +32,8 @@ export default function ManageCategoriesScreen() {
           disabled={vm.isSaving}
           onPress={() => void vm.submitNew()}
           style={({ pressed }) => [ui.button, ui.iconRow, styles.addButton, (pressed || vm.isSaving) && ui.pressed]}>
-          <AppIcon name="add" color={Colors.surface} size={18} />
-          <Text style={ui.buttonText}>Add Category</Text>
+          {vm.isSaving ? <ActivityIndicator color={Colors.surface} /> : <AppIcon name="add" color={Colors.surface} size={18} />}
+          <Text style={ui.buttonText}>{vm.isSaving ? 'Saving…' : 'Add Category'}</Text>
         </Pressable>
 
         {vm.isLoading ? <ActivityIndicator color={Colors.accent} style={styles.loading} /> : null}
@@ -63,7 +63,7 @@ export default function ManageCategoriesScreen() {
                 {vm.editError ? <Text style={ui.error}>{vm.editError}</Text> : null}
                 <View style={styles.actions}>
                   <Pressable accessibilityRole="button" disabled={vm.isSaving} onPress={() => void vm.submitEdit()} style={ui.linkButton}>
-                    <Text style={ui.link}>Save</Text>
+                    <Text style={ui.link}>{vm.isSaving ? 'Saving…' : 'Save'}</Text>
                   </Pressable>
                   <Pressable accessibilityRole="button" onPress={vm.cancelEdit} style={ui.linkButton}>
                     <Text style={[ui.link, styles.muted]}>Cancel</Text>
@@ -77,7 +77,7 @@ export default function ManageCategoriesScreen() {
                 {vm.deleteError ? <Text style={ui.error}>{vm.deleteError}</Text> : null}
                 <View style={styles.actions}>
                   <Pressable accessibilityRole="button" disabled={vm.isSaving} onPress={() => void vm.confirmDelete()} style={ui.linkButton}>
-                    <Text style={[ui.link, ui.expense]}>Delete</Text>
+                    <Text style={[ui.link, ui.expense]}>{vm.isSaving ? 'Deleting…' : 'Delete'}</Text>
                   </Pressable>
                   <Pressable accessibilityRole="button" onPress={vm.cancelDelete} style={ui.linkButton}>
                     <Text style={[ui.link, styles.muted]}>Cancel</Text>

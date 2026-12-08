@@ -8,6 +8,7 @@ import {
   sortCategories,
   toCategoryErrorMessage,
   validateCategoryName,
+  withTimeout,
 } from '@/features/categories/categoryRules';
 import { supabase } from '@/lib/supabase';
 import type { Category, CategoryInput } from '@/models/Category';
@@ -28,10 +29,11 @@ function toCategory(row: CategoryRow): Category {
 const LOAD_ERROR = 'Unable to load categories. Please try again.';
 
 async function selectCategories(userId: string): Promise<Category[]> {
-  const { data, error } = await supabase
+  const { data, error } = await withTimeout((signal) => supabase
     .from('categories')
     .select(CATEGORY_COLUMNS)
-    .eq('user_id', userId);
+    .eq('user_id', userId)
+    .abortSignal(signal));
   if (error) throw error;
   return (data ?? []).map(toCategory);
 }
@@ -41,9 +43,10 @@ async function fetchCategories(userId: string): Promise<Category[]> {
   let loaded = await selectCategories(userId);
   const missing = findMissingDefaultCategories(loaded);
   if (missing.length > 0) {
-    const { error } = await supabase
+    const { error } = await withTimeout((signal) => supabase
       .from('categories')
-      .insert(missing.map((name) => ({ user_id: userId, name, is_custom: false })));
+      .insert(missing.map((name) => ({ user_id: userId, name, is_custom: false })))
+      .abortSignal(signal));
     // 23505 = another load inserted them at the same moment; the re-read below picks them up.
     if (error && error.code !== '23505') throw error;
     loaded = await selectCategories(userId);
@@ -106,11 +109,12 @@ export function CategoriesProvider({ children }: { children: ReactNode }) {
 
     setIsSaving(true);
     try {
-      const { data, error: insertError } = await supabase
+      const { data, error: insertError } = await withTimeout((signal) => supabase
         .from('categories')
         .insert({ user_id: ownerId, name: cleanCategoryName(input.name), is_custom: true })
         .select(CATEGORY_COLUMNS)
-        .single();
+        .abortSignal(signal)
+        .single());
       if (insertError) throw insertError;
       const created = toCategory(data);
       setCategories((current) => sortCategories([...current, created]));
@@ -132,13 +136,14 @@ export function CategoriesProvider({ children }: { children: ReactNode }) {
 
     setIsSaving(true);
     try {
-      const { data, error: updateError } = await supabase
+      const { data, error: updateError } = await withTimeout((signal) => supabase
         .from('categories')
         .update({ name: cleanCategoryName(input.name) })
         .eq('id', id)
         .eq('user_id', ownerId)
         .select(CATEGORY_COLUMNS)
-        .single();
+        .abortSignal(signal)
+        .single());
       if (updateError) throw updateError;
       const updated = toCategory(data);
       setCategories((current) => sortCategories(current.map((category) => category.id === id ? updated : category)));
@@ -158,11 +163,12 @@ export function CategoriesProvider({ children }: { children: ReactNode }) {
 
     setIsSaving(true);
     try {
-      const { error: deleteError } = await supabase
+      const { error: deleteError } = await withTimeout((signal) => supabase
         .from('categories')
         .delete()
         .eq('id', id)
-        .eq('user_id', ownerId);
+        .eq('user_id', ownerId)
+        .abortSignal(signal));
       if (deleteError) throw deleteError;
       setCategories((current) => current.filter((category) => category.id !== id));
     } catch (deleteError) {
