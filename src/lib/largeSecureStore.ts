@@ -3,6 +3,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as aesjs from 'aes-js';
 import * as SecureStore from 'expo-secure-store';
 
+let storageOperation: Promise<void> = Promise.resolve();
+
 export class LargeSecureStore {
   private async _encrypt(key: string, value: string): Promise<string> {
     const encryptionKey = crypto.getRandomValues(new Uint8Array(256 / 8));
@@ -27,18 +29,54 @@ export class LargeSecureStore {
   }
 
   async setItem(key: string, value: string): Promise<void> {
-    const encrypted = await this._encrypt(key, value);
-    await AsyncStorage.setItem(key, encrypted);
+    const operation = storageOperation.then(async () => {
+      const previousKey = await SecureStore.getItemAsync(key);
+      const previousValue = await AsyncStorage.getItem(key);
+      try {
+        const encrypted = await this._encrypt(key, value);
+        await AsyncStorage.setItem(key, encrypted);
+      } catch (writeError) {
+        const restorationErrors: unknown[] = [];
+        try {
+          if (previousKey === null) await SecureStore.deleteItemAsync(key);
+          else await SecureStore.setItemAsync(key, previousKey);
+        } catch (error) {
+          restorationErrors.push(error);
+        }
+        try {
+          if (previousValue === null) await AsyncStorage.removeItem(key);
+          else await AsyncStorage.setItem(key, previousValue);
+        } catch (error) {
+          restorationErrors.push(error);
+        }
+        if (restorationErrors.length > 0) {
+          throw new Error('Unable to save encrypted session and restore previous storage.', {
+            cause: { writeError, restorationErrors },
+          });
+        }
+        throw writeError;
+      }
+    });
+    storageOperation = operation.catch(() => undefined);
+    return operation;
   }
 
   async getItem(key: string): Promise<string | null> {
-    const encrypted = await AsyncStorage.getItem(key);
-    if (encrypted === null) return null;
-    return this._decrypt(key, encrypted);
+    const operation = storageOperation.then(async () => {
+      const encrypted = await AsyncStorage.getItem(key);
+      if (encrypted === null) return null;
+      return this._decrypt(key, encrypted);
+    });
+    storageOperation = operation.then(() => undefined, () => undefined);
+    return operation;
   }
 
   async removeItem(key: string): Promise<void> {
-    await AsyncStorage.removeItem(key);
-    await SecureStore.deleteItemAsync(key);
+    const operation = storageOperation.then(async () => {
+      await AsyncStorage.removeItem(key);
+      await SecureStore.deleteItemAsync(key);
+    });
+    storageOperation = operation.catch(() => undefined);
+    return operation;
   }
 }
