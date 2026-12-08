@@ -1,36 +1,49 @@
 import { useState } from 'react';
 
 import { useBudgets } from '@/context/budgets';
-import type { Budget } from '@/models/Budget';
+import { useCategories } from '@/context/categories';
+import {
+  currentPeriod,
+  parseBudgetAmount,
+  validateBudgetInput,
+  type BudgetFormErrors,
+  type BudgetPeriod,
+} from '@/features/budget/budgetRules';
+import type { PersistentBudget } from '@/models/Budget';
 
-export const budgetCategories = ['Food', 'Transport', 'Shopping', 'Entertainment'];
-
-export function useBudgetFormViewModel(budget?: Budget) {
-  const { addBudget, updateBudget } = useBudgets();
-  const isCustomCategory = budget !== undefined && !budgetCategories.includes(budget.category);
-  const [category, setCategory] = useState(isCustomCategory ? 'Other' : budget?.category ?? '');
-  const [customCategory, setCustomCategory] = useState(isCustomCategory ? budget.category : '');
+export function useBudgetFormViewModel(budget?: PersistentBudget, initialPeriod?: BudgetPeriod) {
+  const { budgets, addBudget, updateBudget, isSaving } = useBudgets();
+  const { categories } = useCategories();
+  const [categoryId, setCategoryId] = useState<string | null>(budget?.categoryId ?? null);
   const [amount, setAmount] = useState(budget?.amount.toString() ?? '');
-  const [errors, setErrors] = useState<{ category?: string; amount?: string }>({});
+  const [period, setPeriod] = useState<BudgetPeriod>(
+    budget ? { month: budget.month, year: budget.year } : initialPeriod ?? currentPeriod(),
+  );
+  const [errors, setErrors] = useState<BudgetFormErrors>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
-  function submit() {
-    const nextErrors: { category?: string; amount?: string } = {};
-    const savedCategory = category === 'Other' ? customCategory.trim() : category;
-    const numericAmount = Number(amount.trim());
-    if (!category) nextErrors.category = 'Please select a category.';
-    else if (!savedCategory) nextErrors.category = 'Custom category is required.';
-    if (!amount.trim()) nextErrors.amount = 'Budget amount is required.';
-    else if (!/^\d*\.?\d+$/.test(amount.trim()) || !Number.isFinite(numericAmount) || numericAmount <= 0) {
-      nextErrors.amount = 'Please enter a valid budget amount greater than 0.';
-    }
+  /** Saves the budget. Resolves true when saved, false when there are errors to show. */
+  async function submit(): Promise<boolean> {
+    setSubmitError(null);
+    const nextErrors = validateBudgetInput(
+      { categoryId, amountText: amount, ...period },
+      budgets,
+      categories.map((category) => category.id),
+      budget?.id,
+    );
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) return false;
+    if (Object.keys(nextErrors).length > 0 || !categoryId) return false;
 
-    const nextBudget: Budget = { id: budget?.id ?? Date.now().toString(), category: savedCategory, amount: numericAmount };
-    if (budget) updateBudget(nextBudget);
-    else addBudget(nextBudget);
-    return true;
+    const input = { categoryId, amount: parseBudgetAmount(amount) ?? 0, month: period.month, year: period.year };
+    try {
+      if (budget) await updateBudget(budget.id, input);
+      else await addBudget(input);
+      return true;
+    } catch (saveError) {
+      setSubmitError(saveError instanceof Error ? saveError.message : 'Unable to save the budget.');
+      return false;
+    }
   }
 
-  return { category, setCategory, customCategory, setCustomCategory, amount, setAmount, errors, submit };
+  return { categoryId, setCategoryId, amount, setAmount, period, setPeriod, errors, submitError, isSaving, submit };
 }

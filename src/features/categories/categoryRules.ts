@@ -1,3 +1,4 @@
+import { getErrorCode, toConnectionErrorMessage } from '@/lib/withTimeout';
 import type { Category } from '@/models/Category';
 
 export const CATEGORY_NAME_MAX_LENGTH = 30;
@@ -48,48 +49,15 @@ export function sortCategories(categories: Category[]): Category[] {
   });
 }
 
-export const REQUEST_TIMEOUT_MS = 10_000;
-
-/** Thrown when Supabase does not answer in time (e.g. the phone is offline). */
-export class RequestTimeoutError extends Error {
-  readonly code = 'TIMEOUT';
-  constructor() {
-    super('Request timed out.');
-    this.name = 'RequestTimeoutError';
-  }
-}
-
-/**
- * Runs a Supabase request with a time limit. Offline requests can otherwise hang for a long time
- * without an error. The signal cancels the HTTP request when the limit is reached.
- */
-export async function withTimeout<T>(run: (signal: AbortSignal) => PromiseLike<T>, ms = REQUEST_TIMEOUT_MS): Promise<T> {
-  const controller = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      controller.abort();
-      reject(new RequestTimeoutError());
-    }, ms);
-  });
-  try {
-    return await Promise.race([Promise.resolve(run(controller.signal)), timeout]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 /** Turns Supabase/Postgres errors into messages a user can act on. */
 export function toCategoryErrorMessage(error: unknown, fallback: string): string {
-  const code = typeof error === 'object' && error !== null && 'code' in error ? String((error as { code: unknown }).code) : '';
-  if (code === 'TIMEOUT') return 'Request timed out. Check your connection and try again.';
+  const connection = toConnectionErrorMessage(error);
+  if (connection) return connection;
+  const code = getErrorCode(error);
   if (code === '23505') return 'A category with this name already exists.';
   if (code === '23503') return 'This category is used by a budget or transaction, so it cannot be deleted.';
   if (code === '23514') return 'Category name cannot be empty.';
   if (code === '42501') return 'You do not have permission to change this category.';
   if (code === '42P01' || code === 'PGRST205') return 'The categories table is missing in the database.';
-  // Supabase errors are not always Error instances, so read `message` from any object.
-  const message = typeof error === 'object' && error !== null && 'message' in error ? String((error as { message: unknown }).message) : '';
-  if (/network|fetch|abort/i.test(message)) return 'Network error. Check your connection and try again.';
   return fallback;
 }

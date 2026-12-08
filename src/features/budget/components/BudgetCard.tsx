@@ -1,27 +1,30 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Colors, ui } from '@/constants/styles';
-import type { Budget } from '@/models/Budget';
+import { formatPeriod } from '@/features/budget/budgetRules';
+import type { PersistentBudget } from '@/models/Budget';
 
 interface BudgetCardProps {
-  budget: Budget;
+  budget: PersistentBudget;
+  categoryName: string;
   spent: number;
   onPress?: () => void;
 }
 
-export default function BudgetCard({ budget, spent, onPress }: BudgetCardProps) {
+export default function BudgetCard({ budget, categoryName, spent, onPress }: BudgetCardProps) {
   const remaining = budget.amount - spent;
   const progress = Math.min(100, Math.max(0, spent / budget.amount * 100));
   const format = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
   const content = (
     <>
-      <Text style={ui.sectionTitle}>{budget.category}</Text>
+      <Text style={ui.sectionTitle}>{categoryName}</Text>
+      <Text style={ui.hint}>{formatPeriod(budget)}</Text>
       <Text style={styles.budgetAmount}>Budget: {budget.amount.toLocaleString('en-US', format)}</Text>
       <Text style={ui.subtitle}>Spent: {spent.toLocaleString('en-US', format)}</Text>
       <Text style={[ui.subtitle, remaining < 0 && ui.expense]}>Remaining: {remaining.toLocaleString('en-US', format)}</Text>
       <View
         accessibilityRole="progressbar"
-        accessibilityLabel={`${budget.category} budget used`}
+        accessibilityLabel={`${categoryName} budget used`}
         accessibilityValue={{ min: 0, max: 100, now: progress }}
         style={styles.track}>
         <View style={[styles.fill, { width: `${progress}%` }, remaining < 0 && styles.exceededFill]} />

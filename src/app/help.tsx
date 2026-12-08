@@ -28,9 +28,9 @@ const guideGroups = [
       {
         title: 'Budgets', icon: 'wallet', summary: 'Set spending limits and track progress.',
         paragraphs: [
-          'Open Budget and choose Add Budget. Select Food, Transport, Shopping or Entertainment, or choose Other and enter a custom category name. Enter a positive Budget Amount and tap Save Budget.',
+          'Open Budget and use the month arrows to pick a month. Choose Add Budget, select a category, check the month, enter a positive Budget Amount and tap Save Budget. You can have one budget per category per month.',
           'Budget cards show your limit, spending, remaining amount and progress. Spending comes from expense transactions with a matching category; income does not count toward spending.',
-          'Tap a budget card to open Budget Details. Choose Edit Budget to change its category or limit. Choose Delete Budget and confirm Delete to remove it, or Cancel to keep it.',
+          'Tap a budget card to open Budget Details. Choose Edit Budget to change its category, month or limit. Choose Delete Budget and confirm Delete to remove it, or Cancel to keep it.',
           'Budget exceeded means spending in that category is higher than the limit. The remaining amount becomes negative.',
         ],
       },
@@ -90,8 +90,8 @@ const faqs = [
   { question: 'How do I add a transaction?', answer: 'In Transactions, tap Add Transaction. Choose Expense or Income, enter an amount, category and date, optionally add a note, then tap Add Transaction to save.' },
   { question: 'How do I edit a transaction?', answer: 'In the Transactions list, find the transaction and tap Edit below it. Update the fields and tap Save Changes. Tapping the transaction itself opens its details.' },
   { question: 'How do I delete a transaction?', answer: 'Tap Delete below the transaction in the list, then Confirm Delete. Choose Cancel if you want to keep it.' },
-  { question: 'How do I create a budget?', answer: 'Open Budget, tap Add Budget, choose a category and enter a positive spending limit. Tap Save Budget.' },
-  { question: 'Can I create my own budget category?', answer: 'Yes. In the budget form, choose Other and enter a Custom Category such as Pet Care. A non-empty category name is required; the name you enter is saved with the budget.' },
+  { question: 'How do I create a budget?', answer: 'Open Budget, pick a month, tap Add Budget, choose a category and enter a positive spending limit. Tap Save Budget.' },
+  { question: 'Can I create my own budget category?', answer: 'Yes. Open Budget and tap Manage Categories (or Manage categories in the budget form), then add a category such as Pet Care. It then appears in the category list.' },
   { question: 'Where can I see my spending analysis?', answer: 'Reports provides general financial, category and budget analysis. Statistics, accessed from Transactions, shows overall transaction behavior. Monthly Summary, accessed from Reports, shows activity for one selected month.' },
 ];
 

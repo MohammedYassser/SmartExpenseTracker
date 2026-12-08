@@ -8,9 +8,9 @@ import {
   sortCategories,
   toCategoryErrorMessage,
   validateCategoryName,
-  withTimeout,
 } from '@/features/categories/categoryRules';
 import { supabase } from '@/lib/supabase';
+import { withTimeout } from '@/lib/withTimeout';
 import type { Category, CategoryInput } from '@/models/Category';
 
 interface CategoryRow {
