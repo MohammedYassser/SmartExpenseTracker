@@ -3,6 +3,7 @@ import { SymbolView } from 'expo-symbols';
 import { Colors } from '@/constants/styles';
 
 const icons = {
+  device: { ios: 'iphone', android: 'smartphone', web: 'smartphone' },
   profile: { ios: 'person.crop.circle', android: 'account_circle', web: 'account_circle' },
   add: { ios: 'plus', android: 'add', web: 'add' },
   forward: { ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' },

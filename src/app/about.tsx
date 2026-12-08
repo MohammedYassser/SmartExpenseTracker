@@ -4,6 +4,7 @@ import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 
 import AppIcon from '@/components/AppIcon';
 import { Colors, ui } from '@/constants/styles';
+import { useDeviceInformationViewModel } from '@/features/about/viewmodels/useDeviceInformationViewModel';
 
 const features = [
   { title: 'Secure account', description: 'Sign up, log in and stay signed in securely. Your data is linked to your account only.', icon: 'profile' },
@@ -26,6 +27,7 @@ const technologies = ['React Native', 'Expo', 'Expo Router', 'TypeScript', 'Supa
 
 export default function AboutScreen() {
   const version = Constants.expoConfig?.version;
+  const deviceInformation = useDeviceInformationViewModel();
 
   function returnToSettings() {
     if (router.canGoBack()) router.back();
@@ -81,6 +83,17 @@ export default function AboutScreen() {
               <Text style={styles.featureTitle}>{version}</Text>
             </View>
           ) : null}
+        </View>
+
+        <View style={ui.iconRow}><AppIcon name="device" size={18} /><Text style={ui.sectionTitle}>Device Information</Text></View>
+        <View style={ui.card}>
+          {deviceInformation.map((item, index) => (
+            <View key={item.label} accessible accessibilityLabel={`${item.label}: ${item.value}`}
+              style={[styles.dataItem, index > 0 && styles.divider]}>
+              <Text style={styles.featureTitle}>{item.label}</Text>
+              <Text style={styles.featureDescription}>{item.value}</Text>
+            </View>
+          ))}
         </View>
 
         <View style={styles.footer}>
