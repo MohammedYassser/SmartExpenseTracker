@@ -1,57 +1,56 @@
-import { useCategoryLookup } from '@/context/categories';
 import { useBudgets } from '@/context/budgets';
+import { useCategories, useCategoryLookup } from '@/context/categories';
 import { useTransactions } from '@/context/transactions';
 import { currentPeriod, isSamePeriod, type BudgetPeriod } from '@/features/budget/budgetRules';
+import {
+  calculateBudgetStatus,
+  getBudgetStatus,
+  toSpendingTransaction,
+  type BudgetStatus,
+} from '@/features/budget/budgetSpending';
+import { normalizeCategoryName } from '@/features/categories/categoryRules';
 import type { PersistentBudget } from '@/models/Budget';
 
 export interface BudgetSummary {
   budget: PersistentBudget;
   categoryName: string;
-  spent: number;
+  status: BudgetStatus;
 }
 
-/**
- * Budgets for one month/year, with spending.
- * NOTE (#3): spending still matches transactions by category *name*, because transactions are not
- * yet saved with category_id. Requirement #3 switches this to category_id and adds warnings.
- */
+/** Budgets for one month/year, with spending, remaining amount and warning level. */
 export function useBudgetViewModel(period: BudgetPeriod = currentPeriod()) {
   const { budgets, isLoading, error, refreshBudgets, deleteBudget, isSaving } = useBudgets();
   const { transactions } = useTransactions();
+  const { categories } = useCategories();
   const findCategory = useCategoryLookup();
 
-  function spentFor(budget: PersistentBudget, categoryName: string): number {
-    const monthPrefix = `${budget.year}-${String(budget.month).padStart(2, '0')}`;
-    const name = categoryName.trim().toLowerCase();
-    let spent = 0;
-    for (const transaction of transactions) {
-      if (transaction.type === 'expense'
-        && transaction.date.startsWith(monthPrefix)
-        && transaction.category.trim().toLowerCase() === name) {
-        spent += transaction.amount;
-      }
-    }
-    return spent;
-  }
+  // Works with both the current name-based transactions and Momen's category_id-based ones.
+  const idByName = new Map(categories.map((category) => [normalizeCategoryName(category.name), category.id]));
+  const spendingTransactions = transactions.map((transaction) =>
+    toSpendingTransaction(transaction, (name) => idByName.get(normalizeCategoryName(name)) ?? null));
 
-  const allSummaries: BudgetSummary[] = budgets.map((budget) => {
-    const categoryName = findCategory(budget.categoryId)?.name ?? 'Unknown category';
-    return { budget, categoryName, spent: spentFor(budget, categoryName) };
-  });
+  const allSummaries: BudgetSummary[] = budgets.map((budget) => ({
+    budget,
+    categoryName: findCategory(budget.categoryId)?.name ?? 'Unknown category',
+    status: calculateBudgetStatus(budget, spendingTransactions),
+  }));
   const budgetSummaries = allSummaries.filter((summary) => isSamePeriod(summary.budget, period));
 
   let totalBudget = 0;
   let totalSpent = 0;
   for (const summary of budgetSummaries) {
     totalBudget += summary.budget.amount;
-    totalSpent += summary.spent;
+    totalSpent += summary.status.spent;
   }
+  const totalStatus = getBudgetStatus(totalBudget, totalSpent);
 
   return {
     budgetSummaries,
     totalBudget,
-    totalSpent,
-    remaining: totalBudget - totalSpent,
+    totalSpent: totalStatus.spent,
+    remaining: totalStatus.remaining,
+    warningCount: budgetSummaries.filter((summary) => summary.status.level === 'warning').length,
+    exceededCount: budgetSummaries.filter((summary) => summary.status.level === 'exceeded').length,
     isLoading,
     isSaving,
     error,

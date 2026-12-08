@@ -48,7 +48,7 @@ export default function BudgetDetailsScreen() {
           <BudgetForm key={summary.budget.id} budget={summary.budget} onSaved={() => setEditing(false)} onCancel={() => setEditing(false)} />
         ) : (
           <>
-            <BudgetCard budget={summary.budget} categoryName={summary.categoryName} spent={summary.spent} />
+            <BudgetCard budget={summary.budget} categoryName={summary.categoryName} status={summary.status} />
             {confirmingDelete ? (
               <View style={ui.card}>
                 <Text style={ui.sectionTitle}>Delete this budget?</Text>

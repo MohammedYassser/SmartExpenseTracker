@@ -10,6 +10,9 @@ export const Colors = {
   accentLight: '#E6F0FC',
   income: '#32714B',
   expense: '#AF4340',
+  expenseLight: '#FBEAEA',
+  warning: '#8F5A00',
+  warningLight: '#FFF3DC',
 };
 
 export const ui = StyleSheet.create({
