@@ -1,54 +1,38 @@
+import { useCategories } from '@/context/categories';
 import { useTransactions } from '@/context/transactions';
-import type { Transaction } from '@/models/Transaction';
+import { normalizeCategoryName } from '@/features/categories/categoryRules';
+import {
+  calculateTransactionStatistics,
+  type ResolvedCategory,
+  type StatsTransaction,
+} from '@/features/transactions/transactionStatistics';
+
+const UNCATEGORISED: ResolvedCategory = { key: 'uncategorised', name: 'Uncategorised' };
 
 export function useTransactionStatisticsViewModel() {
   const { transactions } = useTransactions();
-  let totalIncome = 0;
-  let totalExpenses = 0;
-  let incomeCount = 0;
-  let expenseCount = 0;
-  let highestIncome: Transaction | undefined;
-  let highestExpense: Transaction | undefined;
-  const categories: { category: string; amount: number }[] = [];
+  const { categories } = useCategories();
 
-  for (const transaction of transactions) {
-    if (transaction.type === 'income') {
-      totalIncome += transaction.amount;
-      incomeCount += 1;
-      if (!highestIncome || transaction.amount > highestIncome.amount) highestIncome = transaction;
-    } else {
-      totalExpenses += transaction.amount;
-      expenseCount += 1;
-      if (!highestExpense || transaction.amount > highestExpense.amount) highestExpense = transaction;
-      const category = transaction.category.trim();
-      const existing = categories.find((item) => item.category.toLowerCase() === category.toLowerCase());
-      if (existing) existing.amount += transaction.amount;
-      else categories.push({ category, amount: transaction.amount });
+  const byId = new Map(categories.map((category) => [category.id, category]));
+  const byName = new Map(categories.map((category) => [normalizeCategoryName(category.name), category]));
+
+  /**
+   * Groups by the shared category ID. Transactions saved with categoryId (Momen's persistent model)
+   * use it directly; older ones with only a name are matched to a category by name.
+   */
+  function resolveCategory(transaction: StatsTransaction): ResolvedCategory {
+    if (transaction.categoryId !== undefined) {
+      if (!transaction.categoryId) return UNCATEGORISED;
+      const category = byId.get(transaction.categoryId);
+      return { key: transaction.categoryId, name: category?.name ?? 'Deleted category' };
     }
+    const typed = transaction.category?.trim() ?? '';
+    if (!typed) return UNCATEGORISED;
+    const category = byName.get(normalizeCategoryName(typed));
+    return category
+      ? { key: category.id, name: category.name }
+      : { key: `name:${normalizeCategoryName(typed)}`, name: typed };
   }
 
-  const categoryBreakdown = categories.map((item) => ({
-    ...item,
-    percentage: totalExpenses > 0 ? Math.min(100, Math.max(0, item.amount / totalExpenses * 100)) : 0,
-  }));
-  let topCategory: typeof categoryBreakdown[number] | undefined;
-  for (const category of categoryBreakdown) {
-    if (!topCategory || category.amount > topCategory.amount) topCategory = category;
-  }
-  const totalAmount = totalIncome + totalExpenses;
-
-  return {
-    totalCount: transactions.length,
-    totalIncome,
-    totalExpenses,
-    averageAmount: transactions.length > 0 ? totalAmount / transactions.length : 0,
-    incomeCount,
-    expenseCount,
-    incomePercentage: totalAmount > 0 ? totalIncome / totalAmount * 100 : 0,
-    expensePercentage: totalAmount > 0 ? totalExpenses / totalAmount * 100 : 0,
-    categoryBreakdown,
-    topCategory,
-    highestIncome,
-    highestExpense,
-  };
+  return calculateTransactionStatistics(transactions, resolveCategory);
 }

@@ -49,8 +49,8 @@ const guideGroups = [
       {
         title: 'Transaction Statistics', icon: 'info', summary: 'Overall transaction behavior across all dates.',
         paragraphs: [
-          'Open Transactions and tap Statistics. This screen shows total transactions, the average transaction amount, income and expense counts, highest income and highest expense.',
-          'It also compares income and expenses and shows overall category spending. The average includes both income and expense amounts. These are overall statistics, not a report for a specific month.',
+          'Open Transactions and tap Statistics. This screen shows total transactions, net balance (income minus expenses), average income, average expense, income and expense counts, highest income and highest expense.',
+          'It also compares income and expenses and shows spending per category, largest first, with how many expenses each has. These are overall statistics, not a report for a specific month.',
         ],
       },
       {

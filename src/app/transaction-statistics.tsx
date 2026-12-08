@@ -47,8 +47,8 @@ export default function TransactionStatisticsScreen() {
                   <Text style={styles.mainValue}>{statistics.totalCount}</Text>
                 </View>
                 <View style={styles.metric}>
-                  <Text style={ui.subtitle}>Average amount</Text>
-                  <Text style={styles.value}>{formatAmount(statistics.averageAmount)}</Text>
+                  <Text style={ui.subtitle}>Net balance</Text>
+                  <Text style={[styles.value, statistics.netBalance < 0 ? ui.expense : ui.income]}>{formatAmount(statistics.netBalance)}</Text>
                 </View>
               </View>
               <View style={styles.divider} />
@@ -62,7 +62,18 @@ export default function TransactionStatisticsScreen() {
                   <Text style={[styles.value, ui.expense]}>{formatAmount(statistics.totalExpenses)}</Text>
                 </View>
               </View>
-              <Text style={styles.caption}>Amounts in EGP. Average includes income and expenses.</Text>
+              <View style={styles.divider} />
+              <View style={styles.metrics}>
+                <View style={styles.metric}>
+                  <Text style={ui.subtitle}>Average income</Text>
+                  <Text style={styles.value}>{formatAmount(statistics.averageIncome)}</Text>
+                </View>
+                <View style={styles.metric}>
+                  <Text style={ui.subtitle}>Average expense</Text>
+                  <Text style={styles.value}>{formatAmount(statistics.averageExpense)}</Text>
+                </View>
+              </View>
+              <Text style={styles.caption}>Amounts in EGP. Net balance is total income minus total expenses.</Text>
             </View>
 
             <Text style={styles.heading}>Income vs Expenses</Text>
@@ -91,19 +102,21 @@ export default function TransactionStatisticsScreen() {
                 <>
                   <View style={styles.insight}>
                     <Text style={styles.eyebrow}>TOP SPENDING CATEGORY</Text>
-                    <Text style={ui.sectionTitle}>{statistics.topCategory.category}</Text>
+                    <Text style={ui.sectionTitle}>{statistics.topCategory.name}</Text>
                     <Text style={styles.value}>{formatAmount(statistics.topCategory.amount)} EGP</Text>
                   </View>
                   {statistics.categoryBreakdown.map((category) => (
-                    <View key={category.category} style={styles.category}>
+                    <View key={category.key} style={styles.category}>
                       <View style={styles.row}>
-                        <Text style={styles.rowTitle}>{category.category}</Text>
+                        <Text style={styles.rowTitle}>{category.name}</Text>
                         <Text style={styles.categoryAmount}>{formatAmount(category.amount)}</Text>
                       </View>
-                      <View accessibilityRole="progressbar" accessibilityLabel={`${category.category} share of expenses`} accessibilityValue={{ min: 0, max: 100, now: category.percentage }} style={styles.track}>
+                      <View accessibilityRole="progressbar" accessibilityLabel={`${category.name} share of expenses`} accessibilityValue={{ min: 0, max: 100, now: category.percentage }} style={styles.track}>
                         <View style={[styles.fill, { width: `${category.percentage}%` }]} />
                       </View>
-                      <Text style={styles.caption}>{category.percentage.toFixed(1)}% of total expenses</Text>
+                      <Text style={styles.caption}>
+                        {category.percentage.toFixed(1)}% of total expenses · {category.count} {category.count === 1 ? 'expense' : 'expenses'}
+                      </Text>
                     </View>
                   ))}
                 </>
@@ -113,16 +126,16 @@ export default function TransactionStatisticsScreen() {
             <Text style={styles.heading}>Largest Transactions</Text>
             <View style={[ui.card, styles.group]}>
               {[
-                { label: 'Highest income', transaction: statistics.highestIncome, icon: 'income' as const, color: Colors.income },
-                { label: 'Highest expense', transaction: statistics.highestExpense, icon: 'expense' as const, color: Colors.expense },
+                { label: 'Highest income', highlight: statistics.highestIncome, icon: 'income' as const, color: Colors.income },
+                { label: 'Highest expense', highlight: statistics.highestExpense, icon: 'expense' as const, color: Colors.expense },
               ].map((item) => (
                 <View key={item.label} style={styles.largest}>
                   <View style={ui.iconRow}><AppIcon name={item.icon} color={item.color} size={18} /><Text style={styles.rowTitle}>{item.label}</Text></View>
-                  {item.transaction ? (
+                  {item.highlight ? (
                     <>
-                      <Text style={[styles.value, { color: item.color }]}>{formatAmount(item.transaction.amount)} EGP</Text>
-                      <Text style={ui.subtitle}>{item.transaction.category} · {item.transaction.date}</Text>
-                      {item.transaction.note ? <Text style={styles.caption}>{item.transaction.note}</Text> : null}
+                      <Text style={[styles.value, { color: item.color }]}>{formatAmount(item.highlight.transaction.amount)} EGP</Text>
+                      <Text style={ui.subtitle}>{item.highlight.categoryName} · {item.highlight.transaction.date}</Text>
+                      {item.highlight.transaction.note ? <Text style={styles.caption}>{item.highlight.transaction.note}</Text> : null}
                     </>
                   ) : <Text style={ui.subtitle}>No {item.icon} transactions yet.</Text>}
                 </View>
