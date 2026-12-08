@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { useBudgets } from '@/context/budgets';
+import { usePreferences } from '@/context/preferences';
+import { calculateBudgetStatus, isInPeriod } from '@/features/budget/budgetSpending';
+import { errorFeedback, selectionFeedback, successFeedback, warningFeedback } from '@/lib/haptics';
 import { useAuth } from '@/context/auth';
 import type { CategoriesContextValue } from '@/context/financialContracts';
 import { cleanCategoryName, normalizeCategoryName } from '@/features/categories/categoryRules';
@@ -21,6 +25,10 @@ function usePersistentTransactionFormViewModel(
 ) {
   const { user } = useAuth();
   const transactions = usePersistentTransactions();
+  const budgets = useBudgets();
+  const { preferences } = usePreferences();
+  const latestFeedback = useRef({ budgets, preferences });
+  useEffect(() => { latestFeedback.current = { budgets, preferences }; }, [budgets, preferences]);
   const userId = user?.id ?? null;
   const id = typeof routeId === 'string' && uuidPattern.test(routeId) ? routeId.toLowerCase() : null;
   const identity = `${userId}:${mode}:${routeId ?? ''}`;
@@ -37,6 +45,11 @@ function usePersistentTransactionFormViewModel(
   const latestIdentity = useRef(identity);
   latestIdentity.current = identity;
   const form = formState.identity === identity ? formState.form : emptyForm;
+  const selection = useRef({ identity, type: form.type, categoryId: form.categoryId });
+
+  useEffect(() => {
+    selection.current = { identity, type: form.type, categoryId: form.categoryId };
+  }, [identity, form.type, form.categoryId]);
 
   useEffect(() => {
     const token = {};
@@ -84,6 +97,11 @@ function usePersistentTransactionFormViewModel(
 
   function changeField(field: keyof TransactionFormInput, value: string | null) {
     if (pending.current || isBusy || !userId || latestIdentity.current !== identity) return;
+    if (field === 'type' || field === 'categoryId') {
+      const previous = selection.current.identity === identity ? selection.current[field] : form[field];
+      selection.current = { ...selection.current, identity, [field]: value };
+      if (previous !== value) void selectionFeedback();
+    }
     setFormState((current) => current.identity === identity
       ? { identity, form: { ...current.form, [field]: value } } : current);
   }
@@ -104,20 +122,43 @@ function usePersistentTransactionFormViewModel(
     }
     setErrors(nextErrors);
     setError(null);
-    if (!validation.success || Object.keys(nextErrors).length > 0) return false;
+    if (!validation.success || Object.keys(nextErrors).length > 0) {
+      void errorFeedback();
+      return false;
+    }
 
     const request = {};
     pending.current = request;
     setOperation('save');
+    const beforeTransactions = transactions.transactions;
+    const beforeBudgets = budgets.budgets;
+    const canCheckBudget = !budgets.isLoading && !budgets.isSaving && !budgets.retrievalError;
     const isCurrent = () => lifecycle.current === token && latestIdentity.current === identity;
     try {
-      if (mode === 'edit' && id) await transactions.updateTransaction(id, validation.data);
-      else await transactions.addTransaction(validation.data);
+      const saved = mode === 'edit' && id
+        ? await transactions.updateTransaction(id, validation.data)
+        : await transactions.addTransaction(validation.data);
       if (!isCurrent()) return false;
+      const current = latestFeedback.current;
+      const afterTransactions = [...beforeTransactions.filter((item) => item.id !== saved.id), saved];
+      const crossedBudget = saved.type === 'expense' && current.preferences.budgetAlerts && canCheckBudget
+        && current.budgets.budgets === beforeBudgets && !current.budgets.isLoading
+        && !current.budgets.isSaving && !current.budgets.retrievalError
+        && beforeBudgets.some((budget) => {
+          if (budget.userId !== userId || budget.categoryId !== saved.categoryId || !isInPeriod(saved.date, budget)) return false;
+          const before = calculateBudgetStatus(budget, beforeTransactions).level;
+          const after = calculateBudgetStatus(budget, afterTransactions).level;
+          return (before === 'ok' && after !== 'ok') || (before === 'warning' && after === 'exceeded');
+        });
+      if (crossedBudget) void warningFeedback();
+      else void successFeedback();
       onSaved();
       return true;
     } catch {
-      if (isCurrent()) setError(`Unable to ${mode === 'edit' ? 'update' : 'add'} transaction. Please try again.`);
+      if (isCurrent()) {
+        void errorFeedback();
+        setError(`Unable to ${mode === 'edit' ? 'update' : 'add'} transaction. Please try again.`);
+      }
       return false;
     } finally {
       if (isCurrent() && pending.current === request) {
@@ -132,10 +173,12 @@ function usePersistentTransactionFormViewModel(
     if (!token || pending.current || isBusy || categories.isLoading || status !== 'ready' || latestIdentity.current !== identity) return;
     const name = cleanCategoryName(categoryName);
     if (!name) {
+      void errorFeedback();
       setCategoryError('Category name is required.');
       return;
     }
     if (availableCategories.some((item) => normalizeCategoryName(item.name) === normalizeCategoryName(name))) {
+      void errorFeedback();
       setCategoryError('A category with this name already exists. Select it above.');
       return;
     }
@@ -152,10 +195,14 @@ function usePersistentTransactionFormViewModel(
       }
       setFormState((current) => current.identity === identity
         ? { identity, form: { ...current.form, categoryId: category.id } } : current);
+      void successFeedback();
       setCategoryName('');
       setErrors((current) => ({ ...current, categoryId: undefined }));
     } catch {
-      if (isCurrent()) setCategoryError('Unable to create category. Please try again.');
+      if (isCurrent()) {
+        void errorFeedback();
+        setCategoryError('Unable to create category. Please try again.');
+      }
     } finally {
       if (isCurrent() && pending.current === request) {
         pending.current = null;

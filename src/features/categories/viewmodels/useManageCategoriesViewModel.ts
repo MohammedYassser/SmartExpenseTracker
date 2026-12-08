@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 
+import { errorFeedback, successFeedback } from '@/lib/haptics';
 import { useCategories } from '@/context/categories';
 import { validateCategoryName } from '@/features/categories/categoryRules';
 
@@ -22,15 +23,18 @@ export function useManageCategoriesViewModel() {
     if (pending.current || isBusy || retrievalError) return;
     const validationError = validateCategoryName(newName, categories);
     if (validationError) {
+      void errorFeedback();
       setAddError(validationError);
       return;
     }
     pending.current = true;
     try {
       await addCategory({ name: newName, isCustom: true });
+      void successFeedback();
       setNewName('');
       setAddError(null);
     } catch (saveError) {
+      void errorFeedback();
       setAddError(saveError instanceof Error ? saveError.message : 'Unable to add the category.');
     } finally { pending.current = false; }
   }
@@ -52,15 +56,18 @@ export function useManageCategoriesViewModel() {
     if (!editingId) return;
     const validationError = validateCategoryName(editName, categories, editingId);
     if (validationError) {
+      void errorFeedback();
       setEditError(validationError);
       return;
     }
     pending.current = true;
     try {
       await updateCategory(editingId, { name: editName, isCustom: true });
+      void successFeedback();
       setEditingId(null);
       setEditError(null);
     } catch (saveError) {
+      void errorFeedback();
       setEditError(saveError instanceof Error ? saveError.message : 'Unable to rename the category.');
     } finally { pending.current = false; }
   }
@@ -77,9 +84,11 @@ export function useManageCategoriesViewModel() {
     pending.current = true;
     try {
       await deleteCategory(confirmDeleteId);
+      void successFeedback();
       setConfirmDeleteId(null);
       setDeleteError(null);
     } catch (removeError) {
+      void errorFeedback();
       setDeleteError(removeError instanceof Error ? removeError.message : 'Unable to delete the category.');
     } finally { pending.current = false; }
   }

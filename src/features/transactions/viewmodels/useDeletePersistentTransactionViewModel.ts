@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 
+import { errorFeedback, successFeedback } from '@/lib/haptics';
 import { useAuth } from '@/context/auth';
 import { usePersistentTransactions } from '@/context/persistentTransactions';
 
@@ -35,6 +36,7 @@ export function useDeletePersistentTransactionViewModel(id: string, onDeleted?: 
     const current = latest.current.transactions;
     if (!token || pending.current || !userId || latest.current.identity !== identity || current.isLoading || current.isSaving) return;
     if (!current.transactions.some((item) => item.id === id && item.userId === userId)) {
+      void errorFeedback();
       setError('Transaction is unavailable. Refresh transactions and try again.');
       return;
     }
@@ -57,9 +59,15 @@ export function useDeletePersistentTransactionViewModel(id: string, onDeleted?: 
         }
         setIsDeleting(true);
         await context.deleteTransaction(id);
-        if (isCurrent()) onDeleted?.();
+        if (isCurrent()) {
+          void successFeedback();
+          onDeleted?.();
+        }
       } catch {
-        if (isCurrent()) setError('Unable to delete transaction. Please try again.');
+        if (isCurrent()) {
+          void errorFeedback();
+          setError('Unable to delete transaction. Please try again.');
+        }
       } finally {
         if (isCurrent() && pending.current === request) {
           pending.current = null;

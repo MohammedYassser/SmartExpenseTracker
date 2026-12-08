@@ -16,8 +16,8 @@ interface CategoryPickerProps {
 export default function CategoryPicker({ selectedId, onSelect, showManageLink = true }: CategoryPickerProps) {
   const {
     categories, retrievalError, showLoading, showLoadError,
-    isSelectionDisabled, isRetryDisabled, retry,
-  } = useCategoryPickerViewModel();
+    isSelectionDisabled, isRetryDisabled, retry, selectCategory,
+  } = useCategoryPickerViewModel(selectedId, onSelect);
 
   if (showLoading) {
     return <ActivityIndicator color={Colors.accent} style={styles.loading} />;
@@ -54,7 +54,7 @@ export default function CategoryPicker({ selectedId, onSelect, showManageLink = 
               accessibilityRole="button"
               accessibilityState={{ selected, disabled: isSelectionDisabled }}
               disabled={isSelectionDisabled}
-              onPress={() => onSelect(category.id)}
+              onPress={() => selectCategory(category.id)}
               style={[styles.option, selected && styles.selected]}>
               <Text style={[ui.subtitle, selected && ui.link]}>{category.name}</Text>
             </Pressable>

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 
+import { errorFeedback, successFeedback } from '@/lib/haptics';
 import { useBudgets } from '@/context/budgets';
 import { useCategories } from '@/context/categories';
 import {
@@ -35,15 +36,20 @@ export function useBudgetFormViewModel(budget?: PersistentBudget, initialPeriod?
       budget?.id,
     );
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0 || !categoryId) return false;
+    if (Object.keys(nextErrors).length > 0 || !categoryId) {
+      void errorFeedback();
+      return false;
+    }
 
     const input = { categoryId, amount: parseBudgetAmount(amount) ?? 0, month: period.month, year: period.year };
     pending.current = true;
     try {
       if (budget) await updateBudget(budget.id, input);
       else await addBudget(input);
+      void successFeedback();
       return true;
     } catch (saveError) {
+      void errorFeedback();
       setSubmitError(saveError instanceof Error ? saveError.message : 'Unable to save the budget.');
       return false;
     } finally { pending.current = false; }

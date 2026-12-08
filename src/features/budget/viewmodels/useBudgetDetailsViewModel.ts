@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 
+import { errorFeedback, successFeedback } from '@/lib/haptics';
 import { useBudgetViewModel } from '@/features/budget/viewmodels/useBudgetViewModel';
 
 export function useBudgetDetailsViewModel(id: string | string[] | undefined) {
@@ -31,8 +32,10 @@ export function useBudgetDetailsViewModel(id: string | string[] | undefined) {
     setDeleteError(null);
     try {
       await budget.deleteBudget(summary.budget.id);
+      void successFeedback();
       return true;
     } catch (error) {
+      void errorFeedback();
       setDeleteError(error instanceof Error ? error.message : 'Unable to delete the budget.');
       return false;
     } finally {
