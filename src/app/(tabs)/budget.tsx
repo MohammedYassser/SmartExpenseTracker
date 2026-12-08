@@ -38,6 +38,9 @@ export default function BudgetScreen() {
           <Pressable accessibilityRole="button" onPress={() => router.push('/add-budget')} style={({ pressed }) => [ui.button, ui.iconRow, { marginVertical: 20 }, pressed && ui.pressed]}>
             <AppIcon name="add" color={Colors.surface} size={18} /><Text style={ui.buttonText}>Add Budget</Text>
           </Pressable>
+          <Pressable accessibilityRole="button" onPress={() => router.push('/manage-categories')} style={({ pressed }) => [ui.secondaryButton, { marginTop: -8, marginBottom: 20 }, pressed && ui.pressed]}>
+            <Text style={ui.link}>Manage Categories</Text>
+          </Pressable>
           <Text style={[ui.sectionTitle, { marginBottom: 16 }]}>Category Budgets</Text>
         </View>
       }
