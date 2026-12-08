@@ -1,5 +1,5 @@
 import type { Session, User } from '@supabase/supabase-js';
-import { createContext, useContext, useEffect, useState, type PropsWithChildren } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type PropsWithChildren } from 'react';
 import { AppState, Platform } from 'react-native';
 
 import { saveProfileName } from '@/features/profile/profileService';
@@ -36,6 +36,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }>({ userId: null, profile: null, isLoading: false, error: null });
   const [profileAttempt, setProfileAttempt] = useState(0);
   const userId = session?.user.id ?? null;
+  const latestUserId = useRef(userId);
+  latestUserId.current = userId;
+  const profileRevision = useRef(0);
+  const profileSavePending = useRef(false);
+  const profileSaveOwner = useRef<string | null>(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -95,7 +100,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, []);
 
   useEffect(() => {
-    let isCurrent = true;
+    let isMounted = true;
+    if (profileSavePending.current && profileSaveOwner.current === userId) return;
+    profileSavePending.current = false;
+    const revision = ++profileRevision.current;
+    const isCurrent = () => isMounted && latestUserId.current === userId && profileRevision.current === revision;
     const user = session?.user;
 
     if (!userId || !user) {
@@ -113,7 +122,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
           .eq('id', userId)
           .maybeSingle();
         if (existing.error) throw existing.error;
-        if (!isCurrent) return;
+        if (!isCurrent()) return;
         let record = existing.data;
 
         if (!record) {
@@ -124,7 +133,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
             .insert({ id: userId, full_name: fullName })
             .select('id, full_name, created_at')
             .single();
-          if (!isCurrent) return;
+          if (!isCurrent()) return;
 
           if (inserted.error?.code === '23505') {
             const existingAfterConflict = await supabase
@@ -146,31 +155,46 @@ export function AuthProvider({ children }: PropsWithChildren) {
           fullName: record.full_name,
           createdAt: record.created_at,
         };
-        if (isCurrent) setProfileState({ userId, profile, isLoading: false, error: null });
+        if (isCurrent()) setProfileState((current) => isCurrent() ? { userId, profile, isLoading: false, error: null } : current);
       } catch {
-        if (isCurrent) {
-          setProfileState({ userId, profile: null, isLoading: false, error: 'Unable to load your profile. Please try again.' });
+        if (isCurrent()) {
+          setProfileState((current) => isCurrent() ? { userId, profile: null, isLoading: false, error: 'Unable to load your profile. Please try again.' } : current);
         }
       } finally {
-        if (isCurrent) setProfileState((current) => ({ ...current, isLoading: false }));
+        if (isCurrent()) setProfileState((current) => isCurrent() ? { ...current, isLoading: false } : current);
       }
     }
 
     void initializeProfile();
 
     return () => {
-      isCurrent = false;
+      isMounted = false;
     };
   }, [userId, profileAttempt]);
 
   function retryProfile() {
-    if (userId) setProfileAttempt((current) => current + 1);
+    if (userId && !profileSavePending.current) setProfileAttempt((current) => current + 1);
   }
 
   async function updateProfile(fullName: string): Promise<Profile> {
-    const profile = await saveProfileName(supabase, userId, fullName);
-    setProfileState((current) => current.userId === profile.id ? { ...current, profile, error: null } : current);
-    return profile;
+    if (!userId || latestUserId.current !== userId || profileSavePending.current
+      || profileState.userId !== userId || profileState.isLoading || !profileState.profile) {
+      throw new Error('Please wait or log in again before updating your profile.');
+    }
+    profileSavePending.current = true;
+    profileSaveOwner.current = userId;
+    const revision = ++profileRevision.current;
+    try {
+      const profile = await saveProfileName(supabase, userId, fullName);
+      if (latestUserId.current !== userId || profileRevision.current !== revision) {
+        throw new Error('Your session changed. Please reopen your profile.');
+      }
+      setProfileState((current) => latestUserId.current === userId && profileRevision.current === revision
+        ? { userId, profile, isLoading: false, error: null } : current);
+      return profile;
+    } finally {
+      if (profileRevision.current === revision) profileSavePending.current = false;
+    }
   }
 
   async function signUp(name: string, email: string, password: string): Promise<Session | null> {

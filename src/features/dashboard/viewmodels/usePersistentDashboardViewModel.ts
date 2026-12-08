@@ -5,9 +5,9 @@ import { usePersistentTransactionCollection } from '@/features/transactions/view
 import type { PersistentTransaction } from '@/models/Transaction';
 
 export function usePersistentDashboardViewModel(categories: CategoriesContextValue) {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const collection = usePersistentTransactionCollection(categories, 'dashboard');
-  const fullName = user?.user_metadata?.full_name;
+  const fullName = profile?.fullName ?? user?.user_metadata?.full_name;
   const displayName = typeof fullName === 'string' && fullName.trim() ? fullName.trim() : 'there';
   let incomeCents = 0;
   let expenseCents = 0;

@@ -22,63 +22,81 @@ export function PreferencesProvider({ userId, children }: { userId: string | nul
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const latest = useRef(preferences);
+  const confirmed = useRef(preferences);
+  const lifecycle = useRef(0);
+  const latestUserId = useRef(userId);
+  latestUserId.current = userId;
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
   const pending = useRef(0);
 
   useEffect(() => {
     let isCurrent = true;
+    const revision = ++lifecycle.current;
     loadPreferences(userId)
       .then((loaded) => {
-        if (!isCurrent) return;
+        if (!isCurrent || lifecycle.current !== revision || latestUserId.current !== userId) return;
+        confirmed.current = loaded;
         latest.current = loaded;
         setPreferences(loaded);
       })
       .catch((loadError: unknown) => {
-        if (!isCurrent) return;
-        latest.current = { ...DEFAULT_PREFERENCES };
+        if (!isCurrent || lifecycle.current !== revision || latestUserId.current !== userId) return;
+        confirmed.current = { ...DEFAULT_PREFERENCES };
+        latest.current = confirmed.current;
         setPreferences(latest.current);
         setError(loadError instanceof Error ? loadError.message : 'Unable to load your preferences.');
       })
       .finally(() => {
-        if (isCurrent) setIsLoading(false);
+        if (isCurrent && lifecycle.current === revision && latestUserId.current === userId) setIsLoading(false);
       });
     return () => {
       isCurrent = false;
+      lifecycle.current += 1;
     };
   }, [userId, attempt]);
 
-  const persist = useCallback((next: Preferences, previous: Preferences, save: () => Promise<void>) => {
+  const persist = useCallback((next: Preferences, save: () => Promise<void>) => {
+    const revision = lifecycle.current;
+    const isCurrent = () => lifecycle.current === revision && latestUserId.current === userId;
     latest.current = next;
     setPreferences(next);
     pending.current += 1;
     setIsSaving(true);
     setError(null);
-    const operation = saveQueue.current.then(save).catch((saveError: unknown) => {
+    const operation = saveQueue.current.then(async () => {
+      if (!isCurrent()) return;
+      await save();
+      if (isCurrent()) {
+        confirmed.current = next;
+        setError(null);
+      }
+    }).catch((saveError: unknown) => {
+      if (!isCurrent()) return;
       if (latest.current === next) {
-        latest.current = previous;
-        setPreferences(previous);
+        latest.current = confirmed.current;
+        setPreferences(confirmed.current);
       }
       setError(saveError instanceof Error ? saveError.message : 'Unable to save your preferences. Please try again.');
     }).finally(() => {
       pending.current -= 1;
-      if (pending.current === 0) setIsSaving(false);
+      if (isCurrent() && pending.current === 0) setIsSaving(false);
     });
     saveQueue.current = operation;
     return operation;
-  }, []);
+  }, [userId]);
 
   const updatePreference = useCallback(<K extends keyof Preferences>(key: K, value: Preferences[K]) => {
     const previous = latest.current;
     const next = { ...previous, [key]: value };
-    return persist(next, previous, () => savePreferences(userId, next));
+    return persist(next, () => savePreferences(userId, next));
   }, [persist, userId]);
 
   const resetPreferences = useCallback(() => {
-    const previous = latest.current;
-    return persist({ ...DEFAULT_PREFERENCES }, previous, () => clearPreferences(userId));
+    return persist({ ...DEFAULT_PREFERENCES }, () => clearPreferences(userId));
   }, [persist, userId]);
 
   const reloadPreferences = useCallback(() => {
+    if (pending.current > 0) return;
     setIsLoading(true);
     setError(null);
     setAttempt((current) => current + 1);
