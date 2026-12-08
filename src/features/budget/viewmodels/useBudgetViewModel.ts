@@ -1,14 +1,12 @@
 import { useBudgets } from '@/context/budgets';
 import { useCategories, useCategoryLookup } from '@/context/categories';
-import { useTransactions } from '@/context/transactions';
+import { usePersistentTransactions } from '@/context/persistentTransactions';
 import { currentPeriod, isSamePeriod, type BudgetPeriod } from '@/features/budget/budgetRules';
 import {
   calculateBudgetStatus,
   getBudgetStatus,
-  toSpendingTransaction,
   type BudgetStatus,
 } from '@/features/budget/budgetSpending';
-import { normalizeCategoryName } from '@/features/categories/categoryRules';
 import type { PersistentBudget } from '@/models/Budget';
 
 export interface BudgetSummary {
@@ -20,22 +18,18 @@ export interface BudgetSummary {
 /** Budgets for one month/year, with spending, remaining amount and warning level. */
 export function useBudgetViewModel(period: BudgetPeriod = currentPeriod()) {
   const { budgets, isLoading: budgetsLoading, retrievalError: budgetsError, refreshBudgets, deleteBudget, isSaving } = useBudgets();
-  const { transactions } = useTransactions();
+  const { transactions, isLoading: transactionsLoading, retrievalError: transactionsError, refreshTransactions } = usePersistentTransactions();
   const { categories, isLoading: categoriesLoading, retrievalError: categoriesError, refreshCategories } = useCategories();
-  const isLoading = budgetsLoading || categoriesLoading;
-  const retrievalError = budgetsError ?? categoriesError;
-  const showTotals = (budgets.length > 0 || (!budgetsLoading && !budgetsError)) && categories.length > 0;
+  const isLoading = budgetsLoading || categoriesLoading || transactionsLoading;
+  const retrievalError = budgetsError ?? categoriesError ?? transactionsError;
+  const showTotals = (budgets.length > 0 || (!budgetsLoading && !budgetsError)) && categories.length > 0
+    && (transactions.length > 0 || (!transactionsLoading && !transactionsError));
   const findCategory = useCategoryLookup();
-
-  // Works with both the current name-based transactions and Momen's category_id-based ones.
-  const idByName = new Map(categories.map((category) => [normalizeCategoryName(category.name), category.id]));
-  const spendingTransactions = transactions.map((transaction) =>
-    toSpendingTransaction(transaction, (name) => idByName.get(normalizeCategoryName(name)) ?? null));
 
   const allSummaries: BudgetSummary[] = budgets.map((budget) => ({
     budget,
     categoryName: findCategory(budget.categoryId)?.name ?? 'Unknown category',
-    status: calculateBudgetStatus(budget, spendingTransactions),
+    status: calculateBudgetStatus(budget, transactions),
   }));
   const budgetSummaries = allSummaries.filter((summary) => isSamePeriod(summary.budget, period));
 
@@ -60,7 +54,7 @@ export function useBudgetViewModel(period: BudgetPeriod = currentPeriod()) {
     showTotals,
     isStale: !!retrievalError && budgets.length > 0,
     refreshBudgets: async () => {
-      await Promise.all([refreshBudgets().catch(() => undefined), refreshCategories().catch(() => undefined)]);
+      await Promise.all([refreshBudgets().catch(() => undefined), refreshCategories().catch(() => undefined), refreshTransactions().catch(() => undefined)]);
     },
     deleteBudget,
     /** Finds a budget in any period (used by the details screen). */

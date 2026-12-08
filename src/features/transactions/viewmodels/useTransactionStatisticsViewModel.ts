@@ -1,38 +1,32 @@
 import { useCategories } from '@/context/categories';
-import { useTransactions } from '@/context/transactions';
-import { normalizeCategoryName } from '@/features/categories/categoryRules';
-import {
-  calculateTransactionStatistics,
-  type ResolvedCategory,
-  type StatsTransaction,
-} from '@/features/transactions/transactionStatistics';
-
-const UNCATEGORISED: ResolvedCategory = { key: 'uncategorised', name: 'Uncategorised' };
+import { usePersistentTransactions } from '@/context/persistentTransactions';
+import { calculateTransactionStatistics, type ResolvedCategory } from '@/features/transactions/transactionStatistics';
+import type { PersistentTransaction } from '@/models/Transaction';
 
 export function useTransactionStatisticsViewModel() {
-  const { transactions } = useTransactions();
-  const { categories } = useCategories();
+  const transactions = usePersistentTransactions();
+  const categories = useCategories();
+  const byId = new Map(categories.categories.map((category) => [category.id, category]));
 
-  const byId = new Map(categories.map((category) => [category.id, category]));
-  const byName = new Map(categories.map((category) => [normalizeCategoryName(category.name), category]));
-
-  /**
-   * Groups by the shared category ID. Transactions saved with categoryId (Momen's persistent model)
-   * use it directly; older ones with only a name are matched to a category by name.
-   */
-  function resolveCategory(transaction: StatsTransaction): ResolvedCategory {
-    if (transaction.categoryId !== undefined) {
-      if (!transaction.categoryId) return UNCATEGORISED;
-      const category = byId.get(transaction.categoryId);
-      return { key: transaction.categoryId, name: category?.name ?? 'Deleted category' };
-    }
-    const typed = transaction.category?.trim() ?? '';
-    if (!typed) return UNCATEGORISED;
-    const category = byName.get(normalizeCategoryName(typed));
-    return category
-      ? { key: category.id, name: category.name }
-      : { key: `name:${normalizeCategoryName(typed)}`, name: typed };
+  function resolveCategory(transaction: PersistentTransaction): ResolvedCategory {
+    if (!transaction.categoryId) return { key: 'uncategorised', name: 'Uncategorised' };
+    return { key: transaction.categoryId, name: byId.get(transaction.categoryId)?.name ?? 'Unavailable category' };
   }
 
-  return calculateTransactionStatistics(transactions, resolveCategory);
+  const isLoading = transactions.isLoading || categories.isLoading;
+  const error = transactions.retrievalError ?? categories.retrievalError;
+  const hasCachedData = transactions.transactions.length > 0 && categories.categories.length > 0;
+  return {
+    ...calculateTransactionStatistics(transactions.transactions, resolveCategory),
+    isLoading,
+    error,
+    showData: hasCachedData || (!isLoading && !error),
+    isStale: !!error && hasCachedData,
+    refresh: async () => {
+      await Promise.all([
+        transactions.refreshTransactions().catch(() => undefined),
+        categories.refreshCategories().catch(() => undefined),
+      ]);
+    },
+  };
 }

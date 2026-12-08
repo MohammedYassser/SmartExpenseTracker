@@ -1,5 +1,5 @@
 import { router, Stack } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import AppIcon from '@/components/AppIcon';
 import { Colors, ui } from '@/constants/styles';
@@ -28,7 +28,17 @@ export default function TransactionStatisticsScreen() {
         <Text style={ui.title}>Transaction Statistics</Text>
         <Text style={ui.subtitle}>Your overall income, spending and transaction patterns.</Text>
 
-        {statistics.totalCount === 0 ? (
+        {statistics.isLoading ? <ActivityIndicator color={Colors.accent} /> : null}
+        {statistics.error ? (
+          <View style={ui.card}>
+            <Text style={ui.error}>{statistics.error}</Text>
+            {statistics.isStale ? <Text style={ui.hint}>Previously loaded statistics may be outdated.</Text> : null}
+            <Pressable accessibilityRole="button" disabled={statistics.isLoading} onPress={() => void statistics.refresh()} style={ui.linkButton}>
+              <Text style={ui.link}>Try again</Text>
+            </Pressable>
+          </View>
+        ) : null}
+        {!statistics.showData ? null : statistics.totalCount === 0 ? (
           <View style={[ui.card, styles.empty]}>
             <AppIcon name="wallet" size={30} />
             <Text style={ui.sectionTitle}>No transaction data yet</Text>

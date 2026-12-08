@@ -31,8 +31,8 @@ function AuthenticatedLayout() {
   return (
     <CategoriesProvider key={user?.id ?? 'signed-out'}>
       <TransactionsProvider key={user?.id ?? 'signed-out'}>
-        <BudgetsProvider>
-          <PersistentTransactionsProvider>
+        <PersistentTransactionsProvider>
+          <BudgetsProvider>
             <View style={ui.container}>
               {!session && error ? (
                 <View style={ui.content}>
@@ -68,8 +68,8 @@ function AuthenticatedLayout() {
                 </Stack.Protected>
               </Stack>
             </View>
-          </PersistentTransactionsProvider>
-        </BudgetsProvider>
+          </BudgetsProvider>
+        </PersistentTransactionsProvider>
       </TransactionsProvider>
     </CategoriesProvider>
   );
