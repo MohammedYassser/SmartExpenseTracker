@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { useBudgets } from '@/context/budgets';
 import { useCategories } from '@/context/categories';
@@ -12,8 +12,10 @@ import {
 import type { PersistentBudget } from '@/models/Budget';
 
 export function useBudgetFormViewModel(budget?: PersistentBudget, initialPeriod?: BudgetPeriod) {
-  const { budgets, addBudget, updateBudget, isSaving } = useBudgets();
-  const { categories } = useCategories();
+  const { budgets, addBudget, updateBudget, isSaving, isLoading, retrievalError, refreshBudgets } = useBudgets();
+  const { categories, isLoading: categoriesLoading, isSaving: categoriesSaving, retrievalError: categoriesError } = useCategories();
+  const pending = useRef(false);
+  const isBusy = isSaving || isLoading || categoriesLoading || categoriesSaving;
   const [categoryId, setCategoryId] = useState<string | null>(budget?.categoryId ?? null);
   const [amount, setAmount] = useState(budget?.amount.toString() ?? '');
   const [period, setPeriod] = useState<BudgetPeriod>(
@@ -24,6 +26,7 @@ export function useBudgetFormViewModel(budget?: PersistentBudget, initialPeriod?
 
   /** Saves the budget. Resolves true when saved, false when there are errors to show. */
   async function submit(): Promise<boolean> {
+    if (pending.current || isBusy || retrievalError || categoriesError) return false;
     setSubmitError(null);
     const nextErrors = validateBudgetInput(
       { categoryId, amountText: amount, ...period },
@@ -35,6 +38,7 @@ export function useBudgetFormViewModel(budget?: PersistentBudget, initialPeriod?
     if (Object.keys(nextErrors).length > 0 || !categoryId) return false;
 
     const input = { categoryId, amount: parseBudgetAmount(amount) ?? 0, month: period.month, year: period.year };
+    pending.current = true;
     try {
       if (budget) await updateBudget(budget.id, input);
       else await addBudget(input);
@@ -42,8 +46,10 @@ export function useBudgetFormViewModel(budget?: PersistentBudget, initialPeriod?
     } catch (saveError) {
       setSubmitError(saveError instanceof Error ? saveError.message : 'Unable to save the budget.');
       return false;
-    }
+    } finally { pending.current = false; }
   }
 
-  return { categoryId, setCategoryId, amount, setAmount, period, setPeriod, errors, submitError, isSaving, submit };
+  return { categoryId, setCategoryId, amount, setAmount, period, setPeriod, errors, submitError, isSaving, isBusy, loadError: retrievalError,
+    canSubmit: !isBusy && !retrievalError && !categoriesError,
+    retryBudgets: () => refreshBudgets().catch(() => undefined), submit };
 }

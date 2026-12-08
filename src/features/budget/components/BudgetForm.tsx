@@ -43,10 +43,18 @@ export default function BudgetForm({ budget, initialPeriod, onSaved, onCancel }:
       />
       {vm.errors.amount ? <Text style={ui.error}>{vm.errors.amount}</Text> : null}
 
+      {vm.loadError ? (
+        <View>
+          <Text style={ui.error}>{vm.loadError}</Text>
+          <Pressable accessibilityRole="button" disabled={vm.isBusy} onPress={() => void vm.retryBudgets()} style={ui.linkButton}>
+            <Text style={ui.link}>Try again</Text>
+          </Pressable>
+        </View>
+      ) : null}
       {vm.submitError ? <Text style={[ui.error, styles.submitError]}>{vm.submitError}</Text> : null}
       <Pressable
         accessibilityRole="button"
-        disabled={vm.isSaving}
+        disabled={!vm.canSubmit}
         onPress={() => void save()}
         style={({ pressed }) => [ui.button, ui.iconRow, styles.save, (pressed || vm.isSaving) && ui.pressed]}>
         {vm.isSaving ? <ActivityIndicator color={Colors.surface} /> : null}

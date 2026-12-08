@@ -1,57 +1,60 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useAuth } from '@/context/auth';
 import type { CategoriesContextValue } from '@/context/financialContracts';
 import {
-  cleanCategoryName,
-  findMissingDefaultCategories,
-  sortCategories,
-  toCategoryErrorMessage,
-  validateCategoryName,
+  CATEGORY_NAME_MAX_LENGTH, cleanCategoryName, findMissingDefaultCategories, sortCategories,
+  toCategoryErrorMessage, validateCategoryName,
 } from '@/features/categories/categoryRules';
 import { supabase } from '@/lib/supabase';
 import { withTimeout } from '@/lib/withTimeout';
-import type { Category, CategoryInput } from '@/models/Category';
+import type { CategoryInput, Category } from '@/models/Category';
 
-interface CategoryRow {
-  id: string;
-  user_id: string;
-  name: string;
-  is_custom: boolean;
-}
-
-const CATEGORY_COLUMNS = 'id, user_id, name, is_custom';
-
-function toCategory(row: CategoryRow): Category {
-  return { id: row.id, userId: row.user_id, name: row.name, isCustom: row.is_custom };
-}
-
+const COLUMNS = 'id, user_id, name, is_custom';
 const LOAD_ERROR = 'Unable to load categories. Please try again.';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function selectCategories(userId: string): Promise<Category[]> {
-  const { data, error } = await withTimeout((signal) => supabase
-    .from('categories')
-    .select(CATEGORY_COLUMNS)
-    .eq('user_id', userId)
-    .abortSignal(signal));
-  if (error) throw error;
-  return (data ?? []).map(toCategory);
+function toCategory(record: unknown, userId: string): Category {
+  if (!record || typeof record !== 'object') throw new Error('Invalid category record.');
+  const row = record as Record<string, unknown>;
+  if (typeof row.id !== 'string' || !UUID.test(row.id) || row.user_id !== userId) {
+    throw new Error('Invalid category owner or ID.');
+  }
+  if (typeof row.name !== 'string' || !cleanCategoryName(row.name)
+    || cleanCategoryName(row.name).length > CATEGORY_NAME_MAX_LENGTH || typeof row.is_custom !== 'boolean') {
+    throw new Error('Invalid category record.');
+  }
+  return { id: row.id.toLowerCase(), userId, name: row.name, isCustom: row.is_custom };
 }
 
-/** Loads the user's categories, first adding any predefined ones they are missing. */
-async function fetchCategories(userId: string): Promise<Category[]> {
-  let loaded = await selectCategories(userId);
-  const missing = findMissingDefaultCategories(loaded);
-  if (missing.length > 0) {
-    const { error } = await withTimeout((signal) => supabase
-      .from('categories')
-      .insert(missing.map((name) => ({ user_id: userId, name, is_custom: false })))
-      .abortSignal(signal));
-    // 23505 = another load inserted them at the same moment; the re-read below picks them up.
-    if (error && error.code !== '23505') throw error;
-    loaded = await selectCategories(userId);
+async function selectCategories(userId: string, isCurrent: () => boolean): Promise<Category[]> {
+  const loaded: Category[] = [];
+  const ids = new Set<string>();
+  let expectedCount: number | null = null;
+  let offset = 0;
+  while (true) {
+    if (!isCurrent()) throw new Error('Obsolete retrieval.');
+    const { data, error, count } = await withTimeout((signal) => supabase.from('categories')
+      .select(COLUMNS, { count: 'exact' }).eq('user_id', userId)
+      .order('name', { ascending: true }).order('id', { ascending: true })
+      .range(offset, offset + 499).abortSignal(signal));
+    if (!isCurrent()) throw new Error('Obsolete retrieval.');
+    if (error) throw error;
+    if (!Array.isArray(data) || typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) {
+      throw new Error('Invalid collection count.');
+    }
+    if (expectedCount === null) expectedCount = count;
+    if (count !== expectedCount || data.length > 500 || loaded.length + data.length > count
+      || (data.length === 0 && loaded.length < count)) throw new Error('Incomplete or changed collection.');
+    for (const row of data) {
+      const item = toCategory(row, userId);
+      if (ids.has(item.id)) throw new Error('Duplicate record.');
+      ids.add(item.id);
+      loaded.push(item);
+    }
+    offset += data.length;
+    if (loaded.length === expectedCount) return sortCategories(loaded);
   }
-  return sortCategories(loaded);
 }
 
 const CategoriesContext = createContext<CategoriesContextValue | undefined>(undefined);
@@ -59,129 +62,167 @@ const CategoriesContext = createContext<CategoriesContextValue | undefined>(unde
 export function CategoriesProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const userId = user?.id ?? null;
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [isLoading, setIsLoading] = useState(userId !== null);
-  const [isSaving, setIsSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const latestUser = useRef(userId);
+  latestUser.current = userId;
+  const activeUser = useRef<string | null>(null);
+  const operationVersion = useRef(0);
+  const savingVersion = useRef<number | null>(null);
+  const initializationVersion = useRef<number | null>(null);
+  const retrievalPending = useRef(false);
+  const retrievalResult = useRef<{ userId: string | null; ready: boolean; error: string | null }>({
+    userId: null, ready: false, error: null,
+  });
+  const confirmed = useRef<Category[]>([]);
+  const [state, setState] = useState<{
+    userId: string | null; version: number; categories: Category[];
+    isLoading: boolean; isSaving: boolean; error: string | null; retrievalError: string | null;
+  }>({ userId: null, version: 0, categories: [], isLoading: false, isSaving: false, error: null, retrievalError: null });
 
-  // Initial load. The provider is keyed by user id, so it remounts on login/logout.
-  useEffect(() => {
-    if (!userId) return;
-    let isCurrent = true;
-    fetchCategories(userId)
-      .then((loaded) => {
-        if (isCurrent) setCategories(loaded);
-      })
-      .catch((loadError: unknown) => {
-        if (isCurrent) setError(toCategoryErrorMessage(loadError, LOAD_ERROR));
-      })
-      .finally(() => {
-        if (isCurrent) setIsLoading(false);
-      });
-    return () => {
-      isCurrent = false;
-    };
-  }, [userId]);
+  function isCurrent(version: number) {
+    return !!userId && latestUser.current === userId && activeUser.current === userId && operationVersion.current === version;
+  }
 
   const refreshCategories = useCallback(async () => {
-    if (!userId) return;
-    setIsLoading(true);
-    setError(null);
+    if (!userId || latestUser.current !== userId || activeUser.current !== userId) return;
+    if (savingVersion.current !== null) throw new Error('Please wait for the current save to finish.');
+    if (initializationVersion.current !== null) throw new Error('Please wait for category initialization to finish.');
+    const version = ++operationVersion.current;
+    retrievalPending.current = true;
+    setState((current) => isCurrent(version) ? {
+      ...current, userId, version, categories: confirmed.current,
+      isLoading: true, isSaving: false, error: null,
+      retrievalError: retrievalResult.current.userId === userId ? retrievalResult.current.error : null,
+    } : current);
     try {
-      setCategories(await fetchCategories(userId));
+      let loaded = await selectCategories(userId, () => isCurrent(version));
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const missing = findMissingDefaultCategories(loaded);
+        if (missing.length === 0) break;
+        if (!isCurrent(version)) return;
+        initializationVersion.current = version;
+        try {
+          const { error } = await supabase.from('categories')
+            .insert(missing.map((name) => ({ user_id: userId, name, is_custom: false })));
+          if (!isCurrent(version)) return;
+          if (error && error.code !== '23505') throw error;
+        } finally {
+          if (initializationVersion.current === version) initializationVersion.current = null;
+        }
+        loaded = await selectCategories(userId, () => isCurrent(version));
+      }
+      if (findMissingDefaultCategories(loaded).length > 0) {
+        throw new Error('Incomplete predefined categories.');
+      }
+      if (!isCurrent(version)) return;
+      retrievalResult.current = { userId, ready: true, error: null };
+      confirmed.current = loaded;
+      setState((current) => isCurrent(version) && current.version === version
+        ? { ...current, categories: loaded, error: null, retrievalError: null } : current);
     } catch (loadError) {
-      setError(toCategoryErrorMessage(loadError, LOAD_ERROR));
+      if (!isCurrent(version)) return;
+      const message = toCategoryErrorMessage(loadError, LOAD_ERROR);
+      retrievalResult.current = { userId, ready: false, error: message };
+      setState((current) => isCurrent(version) && current.version === version
+        ? { ...current, error: message, retrievalError: message } : current);
+      throw new Error(message);
     } finally {
-      setIsLoading(false);
+      if (isCurrent(version)) {
+        retrievalPending.current = false;
+        setState((current) => isCurrent(version) && current.version === version ? { ...current, isLoading: false } : current);
+      }
     }
   }, [userId]);
 
-  function requireUser(): string {
-    if (!userId) throw new Error('Please log in to manage categories.');
-    return userId;
-  }
-
-  async function addCategory(input: CategoryInput): Promise<Category> {
-    const ownerId = requireUser();
-    if (!input.isCustom) throw new Error('Predefined categories are created by the app and cannot be added manually.');
-    const validationError = validateCategoryName(input.name, categories);
-    if (validationError) throw new Error(validationError);
-
-    setIsSaving(true);
+  async function saveCategory(action: 'add' | 'update' | 'delete', id?: string, input?: CategoryInput): Promise<Category | undefined> {
+    if (!userId || latestUser.current !== userId || activeUser.current !== userId) throw new Error('Please log in to manage categories.');
+    if (savingVersion.current !== null || retrievalPending.current) throw new Error('Please wait for the current operation to finish.');
+    if (retrievalResult.current.userId !== userId || !retrievalResult.current.ready) {
+      throw new Error('Refresh categories successfully before making changes.');
+    }
+    const version = ++operationVersion.current;
+    savingVersion.current = version;
+    setState((current) => isCurrent(version) ? { ...current, userId, version, categories: confirmed.current, isLoading: false, isSaving: true, error: null, retrievalError: retrievalResult.current.error } : current);
+    let requestStarted = false;
     try {
-      const { data, error: insertError } = await withTimeout((signal) => supabase
-        .from('categories')
-        .insert({ user_id: ownerId, name: cleanCategoryName(input.name), is_custom: true })
-        .select(CATEGORY_COLUMNS)
-        .abortSignal(signal)
-        .single());
-      if (insertError) throw insertError;
-      const created = toCategory(data);
-      setCategories((current) => sortCategories([...current, created]));
-      return created;
+      if (action !== 'add' && (!id || !UUID.test(id))) throw new Error('Invalid category ID.');
+      id = id?.toLowerCase();
+      const existing = confirmed.current.find((item) => item.id === id);
+      if (action !== 'add' && !existing) throw new Error('Category not found.');
+      if (action !== 'add' && !existing?.isCustom) throw new Error('Predefined categories cannot be changed or deleted.');
+      if (action !== 'delete') {
+        if (!input || input.isCustom !== true || typeof input.name !== 'string') throw new Error('Only custom categories can be saved.');
+        const validation = validateCategoryName(input.name, confirmed.current, id);
+        if (validation) throw new Error(validation);
+      }
+      requestStarted = true;
+      let query;
+      if (action === 'add') {
+        query = supabase.from('categories').insert({ user_id: userId, name: cleanCategoryName(input!.name), is_custom: true });
+      } else if (action === 'update') {
+        query = supabase.from('categories').update({ name: cleanCategoryName(input!.name) }).eq('id', id!).eq('user_id', userId).eq('is_custom', true);
+      } else {
+        query = supabase.from('categories').delete().eq('id', id!).eq('user_id', userId).eq('is_custom', true);
+      }
+      const { data, error } = await query.select(COLUMNS).single();
+      if (!isCurrent(version)) throw new Error('Obsolete category operation.');
+      if (error) throw error;
+      const saved = toCategory(data, userId);
+      if (action !== 'add' && saved.id !== id) throw new Error('Unexpected affected record.');
+      if (action === 'add' && confirmed.current.some((item) => item.id === saved.id)) throw new Error('Duplicate saved record.');
+      if (action !== 'delete' && (!saved.isCustom || saved.name !== cleanCategoryName(input!.name))) {
+        throw new Error('Unexpected saved category.');
+      }
+      const next = sortCategories([
+        ...confirmed.current.filter((item) => item.id !== saved.id),
+        ...(action === 'delete' ? [] : [saved]),
+      ]);
+      confirmed.current = next;
+      setState((current) => isCurrent(version) && current.version === version ? { ...current, categories: next } : current);
+      return action === 'delete' ? undefined : saved;
     } catch (saveError) {
-      throw new Error(toCategoryErrorMessage(saveError, 'Unable to add the category. Please try again.'));
+      const message = !requestStarted && saveError instanceof Error ? saveError.message : toCategoryErrorMessage(saveError, 'Unable to save changes. Refresh categories before trying again.');
+      if (isCurrent(version)) setState((current) => isCurrent(version) && current.version === version ? { ...current, error: message } : current);
+      throw new Error(message);
     } finally {
-      setIsSaving(false);
+      if (isCurrent(version) && savingVersion.current === version) {
+        savingVersion.current = null;
+        setState((current) => isCurrent(version) && current.version === version ? { ...current, isSaving: false } : current);
+      }
     }
   }
 
-  async function updateCategory(id: string, input: CategoryInput): Promise<Category> {
-    const ownerId = requireUser();
-    const existing = categories.find((category) => category.id === id);
-    if (!existing) throw new Error('Category not found.');
-    if (!existing.isCustom || !input.isCustom) throw new Error('Predefined categories cannot be changed.');
-    const validationError = validateCategoryName(input.name, categories, id);
-    if (validationError) throw new Error(validationError);
-
-    setIsSaving(true);
-    try {
-      const { data, error: updateError } = await withTimeout((signal) => supabase
-        .from('categories')
-        .update({ name: cleanCategoryName(input.name) })
-        .eq('id', id)
-        .eq('user_id', ownerId)
-        .select(CATEGORY_COLUMNS)
-        .abortSignal(signal)
-        .single());
-      if (updateError) throw updateError;
-      const updated = toCategory(data);
-      setCategories((current) => sortCategories(current.map((category) => category.id === id ? updated : category)));
-      return updated;
-    } catch (saveError) {
-      throw new Error(toCategoryErrorMessage(saveError, 'Unable to rename the category. Please try again.'));
-    } finally {
-      setIsSaving(false);
-    }
-  }
-
-  async function deleteCategory(id: string): Promise<void> {
-    const ownerId = requireUser();
-    const existing = categories.find((category) => category.id === id);
-    if (!existing) throw new Error('Category not found.');
-    if (!existing.isCustom) throw new Error('Predefined categories cannot be deleted.');
-
-    setIsSaving(true);
-    try {
-      const { error: deleteError } = await withTimeout((signal) => supabase
-        .from('categories')
-        .delete()
-        .eq('id', id)
-        .eq('user_id', ownerId)
-        .abortSignal(signal));
-      if (deleteError) throw deleteError;
-      setCategories((current) => current.filter((category) => category.id !== id));
-    } catch (deleteError) {
-      throw new Error(toCategoryErrorMessage(deleteError, 'Unable to delete the category. Please try again.'));
-    } finally {
-      setIsSaving(false);
-    }
-  }
+  useEffect(() => {
+    activeUser.current = userId;
+    initializationVersion.current = null;
+    operationVersion.current += 1;
+    confirmed.current = [];
+    retrievalResult.current = { userId, ready: false, error: null };
+    savingVersion.current = null;
+    retrievalPending.current = false;
+    setState({ userId, version: operationVersion.current, categories: [], isLoading: !!userId, isSaving: false, error: null, retrievalError: null });
+    if (userId) void refreshCategories().catch(() => undefined);
+    return () => {
+      activeUser.current = null;
+      initializationVersion.current = null;
+      operationVersion.current += 1;
+      savingVersion.current = null;
+      retrievalPending.current = false;
+      confirmed.current = [];
+      retrievalResult.current = { userId: null, ready: false, error: null };
+    };
+  }, [userId, refreshCategories]);
 
   return (
     <CategoriesContext.Provider value={{
-      categories, isLoading, isSaving, error,
-      refreshCategories, addCategory, updateCategory, deleteCategory,
+      categories: userId && state.userId === userId ? state.categories : [],
+      isLoading: !!userId && (state.userId !== userId || state.isLoading),
+      isSaving: !!userId && state.userId === userId && state.isSaving,
+      error: userId && state.userId === userId ? state.error : null,
+      retrievalError: userId && state.userId === userId ? state.retrievalError : null,
+      refreshCategories,
+      addCategory: async (input) => (await saveCategory('add', undefined, input))!,
+      updateCategory: async (id, input) => (await saveCategory('update', id, input))!,
+      deleteCategory: async (id) => { await saveCategory('delete', id); },
     }}>
       {children}
     </CategoriesContext.Provider>
@@ -194,7 +235,6 @@ export function useCategories() {
   return context;
 }
 
-/** Looks up a category by id; shared by budgets and transactions to show names from category_id. */
 export function useCategoryLookup() {
   const { categories } = useCategories();
   return useCallback(

@@ -11,14 +11,14 @@ import { useBudgetViewModel } from '@/features/budget/viewmodels/useBudgetViewMo
 
 export default function BudgetScreen() {
   const [period, setPeriod] = useState<BudgetPeriod>(currentPeriod);
-  const { budgetSummaries, totalBudget, totalSpent, remaining, warningCount, exceededCount, isLoading, error, refreshBudgets } = useBudgetViewModel(period);
+  const { budgetSummaries, totalBudget, totalSpent, remaining, warningCount, exceededCount, isLoading, error, refreshBudgets, showTotals, isStale } = useBudgetViewModel(period);
   const format = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
 
   return (
     <FlatList
       style={ui.container}
       contentContainerStyle={ui.content}
-      data={budgetSummaries}
+      data={showTotals ? budgetSummaries : []}
       keyExtractor={(item) => item.budget.id}
       refreshing={isLoading && budgetSummaries.length > 0}
       onRefresh={() => void refreshBudgets()}
@@ -27,7 +27,7 @@ export default function BudgetScreen() {
           <Text style={ui.title}>Budget</Text>
           <Text style={[ui.subtitle, { marginTop: 8, marginBottom: 16 }]}>Plan your spending and keep track of your limits.</Text>
           <MonthYearPicker value={period} onChange={setPeriod} />
-          <View style={[ui.card, { marginTop: 16 }]}>
+          {showTotals ? <View style={[ui.card, { marginTop: 16 }]}>
             <Text style={ui.sectionTitle}>Total Budget</Text>
             <Text style={[ui.title, { marginTop: 8, color: Colors.accent }]}>{totalBudget.toLocaleString('en-US', format)}</Text>
             <View style={{ flexDirection: 'row', gap: 16 }}>
@@ -43,7 +43,7 @@ export default function BudgetScreen() {
             <Text style={ui.hint}>Budgets and spending for {formatPeriod(period)}.</Text>
             {exceededCount > 0 ? <Text style={[ui.hint, ui.expense]}>{exceededCount} {exceededCount === 1 ? 'budget' : 'budgets'} exceeded.</Text> : null}
             {warningCount > 0 ? <Text style={[ui.hint, { color: Colors.warning }]}>{warningCount} {warningCount === 1 ? 'budget is' : 'budgets are'} at 80% or more.</Text> : null}
-          </View>
+          </View> : null}
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push({ pathname: '/add-budget', params: { month: String(period.month), year: String(period.year) } })}
@@ -57,6 +57,7 @@ export default function BudgetScreen() {
           {error ? (
             <View style={{ marginBottom: 16 }}>
               <Text style={ui.error}>{error}</Text>
+              {isStale ? <Text style={ui.hint}>Previously loaded budget information may be outdated.</Text> : null}
               <Pressable accessibilityRole="button" onPress={() => void refreshBudgets()} style={ui.linkButton}>
                 <Text style={ui.link}>Try again</Text>
               </Pressable>

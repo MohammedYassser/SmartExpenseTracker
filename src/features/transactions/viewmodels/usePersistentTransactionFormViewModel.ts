@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { useAuth } from '@/context/auth';
 import type { CategoriesContextValue } from '@/context/financialContracts';
+import { cleanCategoryName, normalizeCategoryName } from '@/features/categories/categoryRules';
 import { usePersistentTransactions } from '@/context/persistentTransactions';
 import {
   validateTransaction,
@@ -129,12 +130,12 @@ function usePersistentTransactionFormViewModel(
   async function createCategory(): Promise<void> {
     const token = lifecycle.current;
     if (!token || pending.current || isBusy || categories.isLoading || status !== 'ready' || latestIdentity.current !== identity) return;
-    const name = categoryName.trim();
+    const name = cleanCategoryName(categoryName);
     if (!name) {
       setCategoryError('Category name is required.');
       return;
     }
-    if (availableCategories.some((item) => item.name.trim().toLowerCase() === name.toLowerCase())) {
+    if (availableCategories.some((item) => normalizeCategoryName(item.name) === normalizeCategoryName(name))) {
       setCategoryError('A category with this name already exists. Select it above.');
       return;
     }
@@ -146,7 +147,7 @@ function usePersistentTransactionFormViewModel(
     try {
       const category = await categories.addCategory({ name, isCustom: true });
       if (!isCurrent()) return;
-      if (category.userId !== userId || !uuidPattern.test(category.id) || category.name.trim().toLowerCase() !== name.toLowerCase()) {
+      if (category.userId !== userId || !uuidPattern.test(category.id) || normalizeCategoryName(category.name) !== normalizeCategoryName(name)) {
         throw new Error('Invalid confirmed category.');
       }
       setFormState((current) => current.identity === identity

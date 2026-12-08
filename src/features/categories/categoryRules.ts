@@ -6,7 +6,7 @@ export const CATEGORY_NAME_MAX_LENGTH = 30;
 /** Predefined categories every user gets (stored per user with isCustom = false). */
 export const DEFAULT_CATEGORY_NAMES = [
   'Food', 'Transport', 'Shopping', 'Entertainment',
-  'Bills', 'Health', 'Education', 'Salary',
+  'Bills', 'Health', 'Education', 'Other',
 ] as const;
 
 /** Default names the user does not have yet (case-insensitive). */

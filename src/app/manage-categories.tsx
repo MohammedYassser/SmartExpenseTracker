@@ -29,7 +29,7 @@ export default function ManageCategoriesScreen() {
         {vm.addError ? <Text style={ui.error}>{vm.addError}</Text> : null}
         <Pressable
           accessibilityRole="button"
-          disabled={vm.isSaving}
+          disabled={vm.isBusy || !!vm.loadError}
           onPress={() => void vm.submitNew()}
           style={({ pressed }) => [ui.button, ui.iconRow, styles.addButton, (pressed || vm.isSaving) && ui.pressed]}>
           {vm.isSaving ? <ActivityIndicator color={Colors.surface} /> : <AppIcon name="add" color={Colors.surface} size={18} />}
@@ -40,6 +40,7 @@ export default function ManageCategoriesScreen() {
         {vm.loadError ? (
           <View style={styles.section}>
             <Text style={ui.error}>{vm.loadError}</Text>
+            {vm.isStale ? <Text style={ui.hint}>Previously loaded categories may be outdated.</Text> : null}
             <Pressable accessibilityRole="button" onPress={() => void vm.refreshCategories()} style={ui.linkButton}>
               <Text style={ui.link}>Try again</Text>
             </Pressable>
@@ -47,7 +48,7 @@ export default function ManageCategoriesScreen() {
         ) : null}
 
         <Text style={[ui.sectionTitle, styles.section]}>My Categories</Text>
-        {vm.custom.length === 0 && !vm.isLoading ? <Text style={ui.hint}>You have not added any custom categories yet.</Text> : null}
+        {vm.custom.length === 0 && !vm.isLoading && !vm.loadError ? <Text style={ui.hint}>You have not added any custom categories yet.</Text> : null}
         {vm.custom.map((category) => (
           <View key={category.id} style={[ui.card, styles.row]}>
             {vm.editingId === category.id ? (
@@ -62,7 +63,7 @@ export default function ManageCategoriesScreen() {
                 />
                 {vm.editError ? <Text style={ui.error}>{vm.editError}</Text> : null}
                 <View style={styles.actions}>
-                  <Pressable accessibilityRole="button" disabled={vm.isSaving} onPress={() => void vm.submitEdit()} style={ui.linkButton}>
+                  <Pressable accessibilityRole="button" disabled={vm.isBusy || !!vm.loadError} onPress={() => void vm.submitEdit()} style={ui.linkButton}>
                     <Text style={ui.link}>{vm.isSaving ? 'Saving…' : 'Save'}</Text>
                   </Pressable>
                   <Pressable accessibilityRole="button" onPress={vm.cancelEdit} style={ui.linkButton}>
@@ -76,7 +77,7 @@ export default function ManageCategoriesScreen() {
                 <Text style={ui.hint}>This cannot be undone.</Text>
                 {vm.deleteError ? <Text style={ui.error}>{vm.deleteError}</Text> : null}
                 <View style={styles.actions}>
-                  <Pressable accessibilityRole="button" disabled={vm.isSaving} onPress={() => void vm.confirmDelete()} style={ui.linkButton}>
+                  <Pressable accessibilityRole="button" disabled={vm.isBusy || !!vm.loadError} onPress={() => void vm.confirmDelete()} style={ui.linkButton}>
                     <Text style={[ui.link, ui.expense]}>{vm.isSaving ? 'Deleting…' : 'Delete'}</Text>
                   </Pressable>
                   <Pressable accessibilityRole="button" onPress={vm.cancelDelete} style={ui.linkButton}>

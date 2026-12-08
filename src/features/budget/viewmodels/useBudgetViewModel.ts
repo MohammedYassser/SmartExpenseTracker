@@ -19,9 +19,12 @@ export interface BudgetSummary {
 
 /** Budgets for one month/year, with spending, remaining amount and warning level. */
 export function useBudgetViewModel(period: BudgetPeriod = currentPeriod()) {
-  const { budgets, isLoading, error, refreshBudgets, deleteBudget, isSaving } = useBudgets();
+  const { budgets, isLoading: budgetsLoading, retrievalError: budgetsError, refreshBudgets, deleteBudget, isSaving } = useBudgets();
   const { transactions } = useTransactions();
-  const { categories } = useCategories();
+  const { categories, isLoading: categoriesLoading, retrievalError: categoriesError, refreshCategories } = useCategories();
+  const isLoading = budgetsLoading || categoriesLoading;
+  const retrievalError = budgetsError ?? categoriesError;
+  const showTotals = (budgets.length > 0 || (!budgetsLoading && !budgetsError)) && categories.length > 0;
   const findCategory = useCategoryLookup();
 
   // Works with both the current name-based transactions and Momen's category_id-based ones.
@@ -53,8 +56,12 @@ export function useBudgetViewModel(period: BudgetPeriod = currentPeriod()) {
     exceededCount: budgetSummaries.filter((summary) => summary.status.level === 'exceeded').length,
     isLoading,
     isSaving,
-    error,
-    refreshBudgets,
+    error: retrievalError,
+    showTotals,
+    isStale: !!retrievalError && budgets.length > 0,
+    refreshBudgets: async () => {
+      await Promise.all([refreshBudgets().catch(() => undefined), refreshCategories().catch(() => undefined)]);
+    },
     deleteBudget,
     /** Finds a budget in any period (used by the details screen). */
     findSummary: (id: string) => allSummaries.find((summary) => summary.budget.id === id),

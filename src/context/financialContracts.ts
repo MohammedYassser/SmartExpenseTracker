@@ -7,6 +7,7 @@ export interface CategoriesContextValue {
   isLoading: boolean;
   isSaving: boolean;
   error: string | null;
+  retrievalError: string | null;
   refreshCategories: () => Promise<void>;
   addCategory: (input: CategoryInput) => Promise<Category>;
   updateCategory: (id: string, input: CategoryInput) => Promise<Category>;
@@ -30,6 +31,7 @@ export interface BudgetsContextValue {
   isLoading: boolean;
   isSaving: boolean;
   error: string | null;
+  retrievalError: string | null;
   refreshBudgets: () => Promise<void>;
   addBudget: (input: BudgetInput) => Promise<PersistentBudget>;
   updateBudget: (id: string, input: BudgetInput) => Promise<PersistentBudget>;

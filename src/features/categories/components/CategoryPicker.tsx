@@ -14,17 +14,17 @@ interface CategoryPickerProps {
 
 /** Reusable category selector that returns category IDs, for budget and transaction forms. */
 export default function CategoryPicker({ selectedId, onSelect, showManageLink = true }: CategoryPickerProps) {
-  const { categories, isLoading, error, refreshCategories } = useCategories();
+  const { categories, isLoading, isSaving, retrievalError, refreshCategories } = useCategories();
 
   if (isLoading && categories.length === 0) {
     return <ActivityIndicator color={Colors.accent} style={styles.loading} />;
   }
 
-  if (error && categories.length === 0) {
+  if (retrievalError && categories.length === 0) {
     return (
       <View>
-        <Text style={ui.error}>{error}</Text>
-        <Pressable accessibilityRole="button" onPress={() => void refreshCategories()} style={ui.linkButton}>
+        <Text style={ui.error}>{retrievalError}</Text>
+        <Pressable accessibilityRole="button" onPress={() => void refreshCategories().catch(() => undefined)} style={ui.linkButton}>
           <Text style={ui.link}>Try again</Text>
         </Pressable>
       </View>
@@ -33,6 +33,15 @@ export default function CategoryPicker({ selectedId, onSelect, showManageLink = 
 
   return (
     <View>
+      {retrievalError ? (
+        <View>
+          <Text style={ui.error}>{retrievalError}</Text>
+          <Text style={ui.hint}>Previously loaded categories may be outdated.</Text>
+          <Pressable accessibilityRole="button" disabled={isLoading || isSaving} onPress={() => void refreshCategories().catch(() => undefined)} style={ui.linkButton}>
+            <Text style={ui.link}>Try again</Text>
+          </Pressable>
+        </View>
+      ) : null}
       <View style={styles.options}>
         {categories.map((category) => {
           const selected = category.id === selectedId;
@@ -40,7 +49,8 @@ export default function CategoryPicker({ selectedId, onSelect, showManageLink = 
             <Pressable
               key={category.id}
               accessibilityRole="button"
-              accessibilityState={{ selected }}
+              accessibilityState={{ selected, disabled: isLoading || isSaving || !!retrievalError }}
+              disabled={isLoading || isSaving || !!retrievalError}
               onPress={() => onSelect(category.id)}
               style={[styles.option, selected && styles.selected]}>
               <Text style={[ui.subtitle, selected && ui.link]}>{category.name}</Text>
