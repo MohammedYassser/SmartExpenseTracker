@@ -67,18 +67,19 @@ const guideGroups = [
     title: 'Profile & Access',
     sections: [
       {
-        title: 'Profile & Settings', icon: 'profile', summary: 'Demo profile and application preferences.',
+        title: 'Profile & Settings', icon: 'profile', summary: 'Your account and application preferences.',
         paragraphs: [
-          'Open Profile using the Dashboard profile icon. The profile information is currently for demonstration. Settings and Log Out are available from Profile.',
+          'Open Profile using the Dashboard profile icon to view your account name and email. Settings and Log Out are available from Profile.',
           'Settings displays currency, language and theme information. The Notifications switch is a local demo preference only: it does not send notifications and is not saved.',
           'Open About SmartExpenseTracker for application and project information, or Help & Support for this guide.',
         ],
       },
       {
-        title: 'Login & Sign Up', icon: 'profile', summary: 'Local preview screens, without online accounts.',
+        title: 'Login & Sign Up', icon: 'profile', summary: 'Access your account securely.',
         paragraphs: [
-          'Login accepts any non-empty email and password to enter the app preview. Sign Up checks the required fields and matching passwords, then returns you to Login.',
-          'These are demo screens. No real online account is created, no backend authentication takes place, and credentials are not saved or synchronized. Log Out returns you to Login.',
+          'Log in with your account email and password. To register, choose Sign Up and enter your name, email and matching passwords of at least six characters.',
+          'Successful authentication opens the Dashboard. If email confirmation is requested, check your inbox and confirm your account before logging in. Log Out signs you out and returns you to Login.',
+          'Transactions and budgets are still temporary sample data stored in memory. Changes are not saved to your account and reset when you sign out or restart the application.',
         ],
       },
     ],

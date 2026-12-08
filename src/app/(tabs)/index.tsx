@@ -4,9 +4,13 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import AppIcon from '@/components/AppIcon';
 import { useDashboardViewModel } from '@/features/dashboard/viewmodels/useDashboardViewModel';
 import { Colors, ui } from '@/constants/styles';
+import { useAuth } from '@/context/auth';
 import TransactionItem from '@/features/transactions/components/TransactionItem';
 
 export default function DashboardScreen() {
+  const { user } = useAuth();
+  const fullName = user?.user_metadata?.full_name;
+  const displayName = typeof fullName === 'string' && fullName.trim() ? fullName.trim() : 'there';
   const { totalIncome, totalExpenses, totalBalance, recentTransactions } = useDashboardViewModel();
   const amountFormat = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
 
@@ -14,7 +18,7 @@ export default function DashboardScreen() {
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.headingRow}>
         <View style={styles.headingText}>
-          <Text style={styles.greeting}>Good day, John</Text>
+          <Text style={styles.greeting}>Good day, {displayName}</Text>
           <Text style={ui.subtitle}>Here's your financial overview.</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Profile" onPress={() => router.push('/profile')} style={({ pressed }) => [styles.profileAction, pressed && ui.pressed]}>
@@ -74,9 +78,6 @@ export default function DashboardScreen() {
           ))
         )}
       </View>
-      <Pressable accessibilityRole="button" onPress={() => router.push('/login')} style={ui.linkButton}>
-        <Text style={ui.link}>Login</Text>
-      </Pressable>
     </ScrollView>
   );
 }
