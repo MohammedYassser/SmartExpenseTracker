@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Colors, ui } from '@/constants/styles';
-import { useCategories } from '@/context/categories';
+import { useCategoryPickerViewModel } from '@/features/categories/viewmodels/useCategoryPickerViewModel';
 
 interface CategoryPickerProps {
   /** Selected category id (the value stored as category_id in budgets/transactions). */
@@ -14,17 +14,20 @@ interface CategoryPickerProps {
 
 /** Reusable category selector that returns category IDs, for budget and transaction forms. */
 export default function CategoryPicker({ selectedId, onSelect, showManageLink = true }: CategoryPickerProps) {
-  const { categories, isLoading, isSaving, retrievalError, refreshCategories } = useCategories();
+  const {
+    categories, retrievalError, showLoading, showLoadError,
+    isSelectionDisabled, isRetryDisabled, retry,
+  } = useCategoryPickerViewModel();
 
-  if (isLoading && categories.length === 0) {
+  if (showLoading) {
     return <ActivityIndicator color={Colors.accent} style={styles.loading} />;
   }
 
-  if (retrievalError && categories.length === 0) {
+  if (showLoadError) {
     return (
       <View>
         <Text style={ui.error}>{retrievalError}</Text>
-        <Pressable accessibilityRole="button" onPress={() => void refreshCategories().catch(() => undefined)} style={ui.linkButton}>
+        <Pressable accessibilityRole="button" onPress={() => void retry()} style={ui.linkButton}>
           <Text style={ui.link}>Try again</Text>
         </Pressable>
       </View>
@@ -37,7 +40,7 @@ export default function CategoryPicker({ selectedId, onSelect, showManageLink = 
         <View>
           <Text style={ui.error}>{retrievalError}</Text>
           <Text style={ui.hint}>Previously loaded categories may be outdated.</Text>
-          <Pressable accessibilityRole="button" disabled={isLoading || isSaving} onPress={() => void refreshCategories().catch(() => undefined)} style={ui.linkButton}>
+          <Pressable accessibilityRole="button" disabled={isRetryDisabled} onPress={() => void retry()} style={ui.linkButton}>
             <Text style={ui.link}>Try again</Text>
           </Pressable>
         </View>
@@ -49,8 +52,8 @@ export default function CategoryPicker({ selectedId, onSelect, showManageLink = 
             <Pressable
               key={category.id}
               accessibilityRole="button"
-              accessibilityState={{ selected, disabled: isLoading || isSaving || !!retrievalError }}
-              disabled={isLoading || isSaving || !!retrievalError}
+              accessibilityState={{ selected, disabled: isSelectionDisabled }}
+              disabled={isSelectionDisabled}
               onPress={() => onSelect(category.id)}
               style={[styles.option, selected && styles.selected]}>
               <Text style={[ui.subtitle, selected && ui.link]}>{category.name}</Text>
