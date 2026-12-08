@@ -18,6 +18,7 @@ export interface TransactionsContextValue {
   isLoading: boolean;
   isSaving: boolean;
   error: string | null;
+  retrievalError: string | null;
   refreshTransactions: () => Promise<void>;
   addTransaction: (input: TransactionInput) => Promise<PersistentTransaction>;
   updateTransaction: (id: string, input: TransactionInput) => Promise<PersistentTransaction>;

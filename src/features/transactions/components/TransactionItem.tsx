@@ -6,13 +6,17 @@ import AppIcon from '@/components/AppIcon';
 import type { Transaction } from '@/models/Transaction';
 
 interface TransactionItemProps {
-  transaction: Transaction;
+  transaction: Pick<Transaction, 'type' | 'amount' | 'category' | 'date' | 'note'>;
   onPress: () => void;
   onEdit?: () => void;
   onDelete?: () => void;
+  onRequestDelete?: () => void;
+  disabled?: boolean;
+  isDeleting?: boolean;
+  deleteError?: string | null;
 }
 
-export default function TransactionItem({ transaction, onPress, onEdit, onDelete }: TransactionItemProps) {
+export default function TransactionItem({ transaction, onPress, onEdit, onDelete, onRequestDelete, disabled = false, isDeleting = false, deleteError }: TransactionItemProps) {
   const isIncome = transaction.type === 'income';
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
@@ -23,6 +27,7 @@ export default function TransactionItem({ transaction, onPress, onEdit, onDelete
         accessibilityLabel={`View transaction: ${transaction.category}, ${transaction.date}`}
         accessibilityHint="Opens transaction details"
         onPress={onPress}
+        disabled={disabled}
         style={({ pressed }) => [styles.row, pressed && { opacity: 0.8 }]}>
         <View style={ui.iconBadge}>
           <AppIcon name={isIncome ? 'income' : 'expense'} color={isIncome ? Colors.income : Colors.expense} size={18} />
@@ -44,28 +49,30 @@ export default function TransactionItem({ transaction, onPress, onEdit, onDelete
         <View>
           <Text style={styles.note}>Delete this transaction? This cannot be undone.</Text>
           <View style={styles.row}>
-            <Pressable accessibilityRole="button" onPress={() => setConfirmingDelete(false)} style={styles.action}>
+            <Pressable accessibilityRole="button" disabled={disabled} onPress={() => setConfirmingDelete(false)} style={styles.action}>
               <Text style={styles.editText}>Cancel</Text>
             </Pressable>
-            <Pressable accessibilityRole="button" onPress={onDelete} style={styles.action}>
+            <Pressable accessibilityRole="button" disabled={disabled} onPress={onDelete} style={styles.action}>
               <Text style={styles.expense}>Confirm Delete</Text>
             </Pressable>
           </View>
         </View>
-      ) : onEdit || onDelete ? (
+      ) : onEdit || onDelete || onRequestDelete ? (
         <View style={styles.row}>
           {onEdit ? (
-            <Pressable accessibilityRole="button" onPress={onEdit} style={styles.action}>
+            <Pressable accessibilityRole="button" disabled={disabled} onPress={onEdit} style={styles.action}>
               <Text style={styles.editText}>Edit</Text>
             </Pressable>
           ) : null}
-          {onDelete ? (
-            <Pressable accessibilityRole="button" onPress={() => setConfirmingDelete(true)} style={styles.action}>
+          {onDelete || onRequestDelete ? (
+            <Pressable accessibilityRole="button" disabled={disabled} onPress={onRequestDelete ?? (() => setConfirmingDelete(true))} style={styles.action}>
               <Text style={styles.expense}>Delete</Text>
             </Pressable>
           ) : null}
         </View>
       ) : null}
+      {isDeleting ? <Text style={styles.note}>Deleting transaction…</Text> : null}
+      {deleteError ? <Text style={styles.error}>{deleteError}</Text> : null}
     </View>
   );
 }
