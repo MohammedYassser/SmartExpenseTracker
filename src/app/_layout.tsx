@@ -65,6 +65,7 @@ function AuthenticatedLayout() {
                   <Stack.Screen name="settings" />
                   <Stack.Screen name="about" />
                   <Stack.Screen name="help" />
+                  <Stack.Screen name="financial-tips" />
                 </Stack.Protected>
               </Stack>
             </View>

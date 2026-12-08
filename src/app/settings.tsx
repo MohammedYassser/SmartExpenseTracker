@@ -132,6 +132,13 @@ export default function SettingsScreen() {
           <Text style={styles.description}>Light</Text>
         </View>
         <View style={[ui.iconRow, styles.heading]}><AppIcon name="help" size={18} /><Text style={ui.sectionTitle}>Help</Text></View>
+        <Pressable accessibilityRole="button" onPress={() => router.push('/financial-tips')} style={({ pressed }) => [ui.card, styles.row, pressed && ui.pressed]}>
+          <View style={styles.rowText}>
+            <Text style={styles.value}>Financial Tips</Text>
+            <Text style={styles.description}>Learn about budgeting, saving and everyday spending.</Text>
+          </View>
+          <AppIcon name="forward" size={18} />
+        </Pressable>
         <Pressable accessibilityRole="button" onPress={() => router.push('/help')} style={({ pressed }) => [ui.card, styles.row, pressed && ui.pressed]}>
           <View style={styles.rowText}>
             <Text style={styles.value}>Help & Support</Text>
