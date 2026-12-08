@@ -1,64 +1,56 @@
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Colors, ui } from '@/constants/styles';
-import { budgetCategories, useBudgetFormViewModel } from '@/features/budget/viewmodels/useBudgetFormViewModel';
-import type { Budget } from '@/models/Budget';
+import type { BudgetPeriod } from '@/features/budget/budgetRules';
+import MonthYearPicker from '@/features/budget/components/MonthYearPicker';
+import { useBudgetFormViewModel } from '@/features/budget/viewmodels/useBudgetFormViewModel';
+import CategoryPicker from '@/features/categories/components/CategoryPicker';
+import type { PersistentBudget } from '@/models/Budget';
 
 interface BudgetFormProps {
-  budget?: Budget;
+  budget?: PersistentBudget;
+  initialPeriod?: BudgetPeriod;
   onSaved: () => void;
   onCancel?: () => void;
 }
 
-export default function BudgetForm({ budget, onSaved, onCancel }: BudgetFormProps) {
-  const { category, setCategory, customCategory, setCustomCategory, amount, setAmount, errors, submit } = useBudgetFormViewModel(budget);
+export default function BudgetForm({ budget, initialPeriod, onSaved, onCancel }: BudgetFormProps) {
+  const vm = useBudgetFormViewModel(budget, initialPeriod);
 
-  function save() {
-    if (submit()) onSaved();
+  async function save() {
+    if (await vm.submit()) onSaved();
   }
 
   return (
     <View>
       <Text style={ui.label}>Category</Text>
-      <View style={styles.options}>
-        {[...budgetCategories, 'Other'].map((option) => (
-          <Pressable
-            key={option}
-            accessibilityRole="button"
-            accessibilityState={{ selected: category === option }}
-            onPress={() => setCategory(option)}
-            style={[styles.option, category === option && styles.selected]}>
-            <Text style={[ui.subtitle, category === option && ui.link]}>{option}</Text>
-          </Pressable>
-        ))}
-      </View>
-      {category === 'Other' ? (
-        <>
-          <Text style={ui.label}>Custom Category</Text>
-          <TextInput
-            accessibilityLabel="Custom Category"
-            style={ui.input}
-            placeholder="e.g. Pet Care"
-            placeholderTextColor={Colors.secondary}
-            value={customCategory}
-            onChangeText={setCustomCategory}
-          />
-        </>
-      ) : null}
-      {errors.category ? <Text style={ui.error}>{errors.category}</Text> : null}
-      <Text style={ui.label}>Budget Amount</Text>
+      <CategoryPicker selectedId={vm.categoryId} onSelect={vm.setCategoryId} />
+      {vm.errors.categoryId ? <Text style={ui.error}>{vm.errors.categoryId}</Text> : null}
+
+      <Text style={ui.label}>Month</Text>
+      <MonthYearPicker value={vm.period} onChange={vm.setPeriod} />
+      {vm.errors.period ? <Text style={ui.error}>{vm.errors.period}</Text> : null}
+
+      <Text style={ui.label}>Budget Amount (EGP)</Text>
       <TextInput
         accessibilityLabel="Budget Amount"
         style={ui.input}
-        placeholder="Budget amount"
+        placeholder="e.g. 2000"
         placeholderTextColor={Colors.secondary}
         keyboardType="decimal-pad"
-        value={amount}
-        onChangeText={setAmount}
+        value={vm.amount}
+        onChangeText={vm.setAmount}
       />
-      {errors.amount ? <Text style={ui.error}>{errors.amount}</Text> : null}
-      <Pressable accessibilityRole="button" onPress={save} style={({ pressed }) => [ui.button, styles.save, pressed && ui.pressed]}>
-        <Text style={ui.buttonText}>Save Budget</Text>
+      {vm.errors.amount ? <Text style={ui.error}>{vm.errors.amount}</Text> : null}
+
+      {vm.submitError ? <Text style={[ui.error, styles.submitError]}>{vm.submitError}</Text> : null}
+      <Pressable
+        accessibilityRole="button"
+        disabled={vm.isSaving}
+        onPress={() => void save()}
+        style={({ pressed }) => [ui.button, ui.iconRow, styles.save, (pressed || vm.isSaving) && ui.pressed]}>
+        {vm.isSaving ? <ActivityIndicator color={Colors.surface} /> : null}
+        <Text style={ui.buttonText}>{vm.isSaving ? 'Saving…' : 'Save Budget'}</Text>
       </Pressable>
       {onCancel ? (
         <Pressable accessibilityRole="button" onPress={onCancel} style={ui.linkButton}>
@@ -70,8 +62,6 @@ export default function BudgetForm({ budget, onSaved, onCancel }: BudgetFormProp
 }
 
 const styles = StyleSheet.create({
-  options: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  option: { minHeight: 46, paddingHorizontal: 14, justifyContent: 'center', borderWidth: 1, borderColor: Colors.border, borderRadius: 8, backgroundColor: Colors.surface },
-  selected: { borderColor: Colors.accent, backgroundColor: Colors.accentLight },
+  submitError: { marginTop: 20 },
   save: { marginTop: 28 },
 });

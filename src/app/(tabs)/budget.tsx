@@ -1,13 +1,17 @@
 import { router } from 'expo-router';
-import { FlatList, Pressable, Text, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native';
 
 import AppIcon from '@/components/AppIcon';
 import { Colors, ui } from '@/constants/styles';
+import { currentPeriod, formatPeriod, type BudgetPeriod } from '@/features/budget/budgetRules';
 import BudgetCard from '@/features/budget/components/BudgetCard';
+import MonthYearPicker from '@/features/budget/components/MonthYearPicker';
 import { useBudgetViewModel } from '@/features/budget/viewmodels/useBudgetViewModel';
 
 export default function BudgetScreen() {
-  const { budgetSummaries, totalBudget, totalSpent, remaining } = useBudgetViewModel();
+  const [period, setPeriod] = useState<BudgetPeriod>(currentPeriod);
+  const { budgetSummaries, totalBudget, totalSpent, remaining, warningCount, exceededCount, isLoading, error, refreshBudgets } = useBudgetViewModel(period);
   const format = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
 
   return (
@@ -16,11 +20,14 @@ export default function BudgetScreen() {
       contentContainerStyle={ui.content}
       data={budgetSummaries}
       keyExtractor={(item) => item.budget.id}
+      refreshing={isLoading && budgetSummaries.length > 0}
+      onRefresh={() => void refreshBudgets()}
       ListHeaderComponent={
         <View>
           <Text style={ui.title}>Budget</Text>
-          <Text style={[ui.subtitle, { marginTop: 8, marginBottom: 24 }]}>Plan your spending and keep track of your limits.</Text>
-          <View style={ui.card}>
+          <Text style={[ui.subtitle, { marginTop: 8, marginBottom: 16 }]}>Plan your spending and keep track of your limits.</Text>
+          <MonthYearPicker value={period} onChange={setPeriod} />
+          <View style={[ui.card, { marginTop: 16 }]}>
             <Text style={ui.sectionTitle}>Total Budget</Text>
             <Text style={[ui.title, { marginTop: 8, color: Colors.accent }]}>{totalBudget.toLocaleString('en-US', format)}</Text>
             <View style={{ flexDirection: 'row', gap: 16 }}>
@@ -33,18 +40,43 @@ export default function BudgetScreen() {
                 <Text style={[ui.sectionTitle, remaining < 0 && ui.expense]}>{remaining.toLocaleString('en-US', format)}</Text>
               </View>
             </View>
-            <Text style={ui.hint}>Spending in your budget categories.</Text>
+            <Text style={ui.hint}>Budgets and spending for {formatPeriod(period)}.</Text>
+            {exceededCount > 0 ? <Text style={[ui.hint, ui.expense]}>{exceededCount} {exceededCount === 1 ? 'budget' : 'budgets'} exceeded.</Text> : null}
+            {warningCount > 0 ? <Text style={[ui.hint, { color: Colors.warning }]}>{warningCount} {warningCount === 1 ? 'budget is' : 'budgets are'} at 80% or more.</Text> : null}
           </View>
-          <Pressable accessibilityRole="button" onPress={() => router.push('/add-budget')} style={({ pressed }) => [ui.button, ui.iconRow, { marginVertical: 20 }, pressed && ui.pressed]}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push({ pathname: '/add-budget', params: { month: String(period.month), year: String(period.year) } })}
+            style={({ pressed }) => [ui.button, ui.iconRow, { marginVertical: 20 }, pressed && ui.pressed]}>
             <AppIcon name="add" color={Colors.surface} size={18} /><Text style={ui.buttonText}>Add Budget</Text>
           </Pressable>
+          <Pressable accessibilityRole="button" onPress={() => router.push('/manage-categories')} style={({ pressed }) => [ui.secondaryButton, { marginTop: -8, marginBottom: 20 }, pressed && ui.pressed]}>
+            <Text style={ui.link}>Manage Categories</Text>
+          </Pressable>
           <Text style={[ui.sectionTitle, { marginBottom: 16 }]}>Category Budgets</Text>
+          {error ? (
+            <View style={{ marginBottom: 16 }}>
+              <Text style={ui.error}>{error}</Text>
+              <Pressable accessibilityRole="button" onPress={() => void refreshBudgets()} style={ui.linkButton}>
+                <Text style={ui.link}>Try again</Text>
+              </Pressable>
+            </View>
+          ) : null}
         </View>
       }
       renderItem={({ item }) => (
-        <BudgetCard budget={item.budget} spent={item.spent} onPress={() => router.push({ pathname: '/budget-details', params: { id: item.budget.id } })} />
+        <BudgetCard
+          budget={item.budget}
+          categoryName={item.categoryName}
+          status={item.status}
+          onPress={() => router.push({ pathname: '/budget-details', params: { id: item.budget.id } })}
+        />
       )}
-      ListEmptyComponent={<Text style={ui.emptyText}>No budgets yet.</Text>}
+      ListEmptyComponent={
+        isLoading ? <ActivityIndicator color={Colors.accent} style={{ marginTop: 24 }} />
+          : error ? undefined
+          : <Text style={ui.emptyText}>No budgets for {formatPeriod(period)} yet.</Text>
+      }
     />
   );
 }

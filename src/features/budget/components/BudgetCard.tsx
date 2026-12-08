@@ -1,33 +1,49 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Colors, ui } from '@/constants/styles';
-import type { Budget } from '@/models/Budget';
+import { formatPeriod } from '@/features/budget/budgetRules';
+import type { BudgetStatus } from '@/features/budget/budgetSpending';
+import type { PersistentBudget } from '@/models/Budget';
 
 interface BudgetCardProps {
-  budget: Budget;
-  spent: number;
+  budget: PersistentBudget;
+  categoryName: string;
+  status: BudgetStatus;
   onPress?: () => void;
 }
 
-export default function BudgetCard({ budget, spent, onPress }: BudgetCardProps) {
-  const remaining = budget.amount - spent;
-  const progress = Math.min(100, Math.max(0, spent / budget.amount * 100));
-  const format = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+const money = (value: number) => value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+export default function BudgetCard({ budget, categoryName, status, onPress }: BudgetCardProps) {
+  const barWidth = Math.min(100, Math.max(0, status.percentUsed));
+  const barColor = status.level === 'exceeded' ? Colors.expense : status.level === 'warning' ? Colors.warning : Colors.accent;
+  const percentText = `${Math.round(status.percentUsed)}% used`;
+
   const content = (
     <>
-      <Text style={ui.sectionTitle}>{budget.category}</Text>
-      <Text style={styles.budgetAmount}>Budget: {budget.amount.toLocaleString('en-US', format)}</Text>
-      <Text style={ui.subtitle}>Spent: {spent.toLocaleString('en-US', format)}</Text>
-      <Text style={[ui.subtitle, remaining < 0 && ui.expense]}>Remaining: {remaining.toLocaleString('en-US', format)}</Text>
+      <Text style={ui.sectionTitle}>{categoryName}</Text>
+      <Text style={ui.hint}>{formatPeriod(budget)}</Text>
+      <Text style={styles.budgetAmount}>Budget: {money(budget.amount)} EGP</Text>
+      <Text style={ui.subtitle}>Spent: {money(status.spent)} EGP</Text>
+      <Text style={[ui.subtitle, status.remaining < 0 && ui.expense]}>Remaining: {money(status.remaining)} EGP</Text>
       <View
         accessibilityRole="progressbar"
-        accessibilityLabel={`${budget.category} budget used`}
-        accessibilityValue={{ min: 0, max: 100, now: progress }}
+        accessibilityLabel={`${categoryName} budget used`}
+        accessibilityValue={{ min: 0, max: 100, now: Math.round(barWidth), text: percentText }}
         style={styles.track}>
-        <View style={[styles.fill, { width: `${progress}%` }, remaining < 0 && styles.exceededFill]} />
+        <View style={[styles.fill, { width: `${barWidth}%`, backgroundColor: barColor }]} />
       </View>
-      <Text style={ui.hint}>{Math.round(progress)}% used</Text>
-      {remaining < 0 ? <Text style={ui.error}>Budget exceeded</Text> : null}
+      <Text style={ui.hint}>{percentText}</Text>
+      {status.level === 'warning' ? (
+        <Text accessibilityRole="alert" style={[styles.banner, styles.warning]}>
+          Warning: you have used {Math.round(status.percentUsed)}% of this budget.
+        </Text>
+      ) : null}
+      {status.level === 'exceeded' ? (
+        <Text accessibilityRole="alert" style={[styles.banner, styles.exceeded]}>
+          Budget exceeded by {money(status.exceededBy)} EGP.
+        </Text>
+      ) : null}
     </>
   );
 
@@ -42,6 +58,8 @@ const styles = StyleSheet.create({
   card: { marginBottom: 16, gap: 6 },
   budgetAmount: { fontSize: 17, fontWeight: '600', color: Colors.accent },
   track: { height: 8, borderRadius: 4, backgroundColor: Colors.accentLight, overflow: 'hidden', marginTop: 8 },
-  fill: { height: '100%', backgroundColor: Colors.accent },
-  exceededFill: { backgroundColor: Colors.expense },
+  fill: { height: '100%' },
+  banner: { marginTop: 6, padding: 10, borderRadius: 8, fontSize: 14, fontWeight: '600', lineHeight: 20, overflow: 'hidden' },
+  warning: { color: Colors.warning, backgroundColor: Colors.warningLight },
+  exceeded: { color: Colors.expense, backgroundColor: Colors.expenseLight },
 });

@@ -51,8 +51,11 @@
     "test": "jest",
     "test:watch": "jest --watchAll"
   },
+  "private": true,
   "jest": {
-    "preset": "jest-expo"
-  },
-  "private": true
+    "preset": "jest-expo",
+    "moduleNameMapper": {
+      "^@/(.*)$": "<rootDir>/src/$1"
+    }
+  }
 }

@@ -1,28 +1,34 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 
-import { ui } from '@/constants/styles';
+import { Colors, ui } from '@/constants/styles';
 import BudgetCard from '@/features/budget/components/BudgetCard';
 import BudgetForm from '@/features/budget/components/BudgetForm';
 import { useBudgetViewModel } from '@/features/budget/viewmodels/useBudgetViewModel';
 
 export default function BudgetDetailsScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { budgetSummaries, deleteBudget } = useBudgetViewModel();
-  const summary = typeof id === 'string' ? budgetSummaries.find((item) => item.budget.id === id) : undefined;
+  const { findSummary, deleteBudget, isLoading, isSaving } = useBudgetViewModel();
+  const summary = typeof id === 'string' ? findSummary(id) : undefined;
   const [editing, setEditing] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   function returnToBudget() {
     if (router.canGoBack()) router.back();
     else router.replace('/budget');
   }
 
-  function confirmDelete() {
+  async function confirmDelete() {
     if (!summary) return;
-    deleteBudget(summary.budget.id);
-    returnToBudget();
+    setDeleteError(null);
+    try {
+      await deleteBudget(summary.budget.id);
+      returnToBudget();
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : 'Unable to delete the budget.');
+    }
   }
 
   return (
@@ -30,25 +36,28 @@ export default function BudgetDetailsScreen() {
       <Stack.Screen options={{ headerShown: true, title: editing ? 'Edit Budget' : 'Budget Details' }} />
       <ScrollView style={ui.container} contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         {!summary ? (
-          <>
-            <Text style={ui.emptyText}>Budget not found.</Text>
-            <Pressable accessibilityRole="button" onPress={() => router.replace('/budget')} style={ui.button}>
-              <Text style={ui.buttonText}>Back to Budget</Text>
-            </Pressable>
-          </>
+          isLoading ? <ActivityIndicator color={Colors.accent} /> : (
+            <>
+              <Text style={ui.emptyText}>Budget not found.</Text>
+              <Pressable accessibilityRole="button" onPress={() => router.replace('/budget')} style={ui.button}>
+                <Text style={ui.buttonText}>Back to Budget</Text>
+              </Pressable>
+            </>
+          )
         ) : editing ? (
-          <BudgetForm key={summary.budget.id} budget={summary.budget} onSaved={returnToBudget} onCancel={() => setEditing(false)} />
+          <BudgetForm key={summary.budget.id} budget={summary.budget} onSaved={() => setEditing(false)} onCancel={() => setEditing(false)} />
         ) : (
           <>
-            <BudgetCard budget={summary.budget} spent={summary.spent} />
+            <BudgetCard budget={summary.budget} categoryName={summary.categoryName} status={summary.status} />
             {confirmingDelete ? (
               <View style={ui.card}>
                 <Text style={ui.sectionTitle}>Delete this budget?</Text>
                 <Text style={[ui.subtitle, { marginVertical: 12 }]}>This cannot be undone.</Text>
-                <Pressable accessibilityRole="button" onPress={confirmDelete} style={ui.button}>
-                  <Text style={ui.buttonText}>Delete</Text>
+                {deleteError ? <Text style={[ui.error, { marginBottom: 12 }]}>{deleteError}</Text> : null}
+                <Pressable accessibilityRole="button" disabled={isSaving} onPress={() => void confirmDelete()} style={({ pressed }) => [ui.button, (pressed || isSaving) && ui.pressed]}>
+                  <Text style={ui.buttonText}>{isSaving ? 'Deleting…' : 'Delete'}</Text>
                 </Pressable>
-                <Pressable accessibilityRole="button" onPress={() => setConfirmingDelete(false)} style={ui.linkButton}>
+                <Pressable accessibilityRole="button" onPress={() => { setConfirmingDelete(false); setDeleteError(null); }} style={ui.linkButton}>
                   <Text style={ui.link}>Cancel</Text>
                 </Pressable>
               </View>
